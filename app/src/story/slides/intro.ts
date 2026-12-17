@@ -58,6 +58,7 @@ const year = { x: safe.x, y: safe.top + GRID_TOP };
 const title = { y: safe.top + 214, glyph: 58 };
 const h1 = { y: title.y + title.glyph + 22, size: 66 };
 const sub = { y: h1.y + 2 * h1.size + 22, h: 27 + 2 };
+const range = { y: sub.y + sub.h + 10, h: 20, size: 15 };
 
 const words = [
 	{ line: 0, delay: 0.12 },
@@ -132,6 +133,7 @@ type Scene = {
 	names: Text[];
 	words: Word[];
 	line: Text;
+	range: Text;
 	tables: { pic: SkPicture; x: number; y: number }[];
 	almanac: Raster | null;
 	almanacPaint: SkPaint;
@@ -397,6 +399,18 @@ function build(ctx: BuildContext): Scene {
 		{ face: "text", size: 20, height: 1.35, color: theme.muted },
 	);
 
+	const lm = monthOf(monthStart, last);
+	const dates = data.span ?? {
+		from: `${fdom} ${months[fm].slice(0, 3)}`,
+		to: `${last - monthStart[lm] + 1} ${months[lm].slice(0, 3)}`,
+	};
+	const dateline = mono(
+		dates.from === dates.to ? dates.from : `${dates.from} – ${dates.to}`,
+		range.size,
+		0.12,
+		range.h / range.size,
+	);
+
 	const recorded = (i: number) => level(i) !== null;
 	const tableFonts = {
 		month: makeFont(fonts, "display", 11, 400, true),
@@ -424,6 +438,7 @@ function build(ctx: BuildContext): Scene {
 			h: h1.size,
 		},
 		{ x: safe.x, y: sub.y, w: line.w, h: sub.h },
+		{ x: safe.x, y: range.y, w: dateline.w, h: range.h },
 	];
 
 	const erase = eraser(6);
@@ -497,6 +512,7 @@ function build(ctx: BuildContext): Scene {
 		names,
 		words: placed,
 		line,
+		range: dateline,
 		tables,
 		keep,
 	};
@@ -874,6 +890,19 @@ function drawTitle(canvas: SkCanvas, t: number, s: Scene) {
 			true,
 		);
 		s.line.p.paint(canvas, safe.x, sub.y + 1.1 * 27 * (1 - reveal));
+		canvas.restore();
+	}
+
+	const dated = settle(clamp((since - 1.15) / 1));
+
+	if (dated > 0) {
+		canvas.save();
+		canvas.clipRect(
+			{ x: 0, y: range.y, width: 390, height: range.h },
+			ClipOp.Intersect,
+			true,
+		);
+		s.range.p.paint(canvas, safe.x, range.y + 1.1 * range.h * (1 - dated));
 		canvas.restore();
 	}
 }
