@@ -19,6 +19,7 @@ export type Source = {
 		recheck?: boolean;
 	};
 	lost: string;
+	partial: { note: string; label?: string; next?: Href };
 };
 
 export const sources: Source[] = [
@@ -37,6 +38,11 @@ export const sources: Source[] = [
 			recheck: true,
 		},
 		lost: "Rewind can’t reach Health Connect right now. Set it up again to carry on.",
+		partial: {
+			note: "Health Connect only has what each app shared after you connected it. On Samsung Health? Its export goes back further.",
+			label: "Use a Samsung Health export",
+			next: "/samsung",
+		},
 	},
 	{
 		id: "samsung",
@@ -52,6 +58,7 @@ export const sources: Source[] = [
 			act: () => router.replace("/samsung"),
 		},
 		lost: "Rewind can no longer read the export folder. It may have been moved or deleted. Choose it again to carry on.",
+		partial: { note: "That’s as far back as this export goes." },
 	},
 ];
 

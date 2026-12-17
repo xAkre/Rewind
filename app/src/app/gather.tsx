@@ -37,6 +37,8 @@ const parts: Record<ChapterId, Part[]> = {
 
 const slow: ChapterId[] = ["heart", "energy"];
 
+const LATE = 7;
+
 export default function Gather() {
 	const year = rewindYear();
 	const [scan, setScan] = useState<Scan | null>(null);
@@ -87,6 +89,10 @@ export default function Gather() {
 		(chapter) => scan?.[chapter.id] === "found" && !isRead(chapter.id),
 	);
 	const ready = !!load.data;
+	const span = load.data?.span;
+	const partial = !!span && span.first >= LATE && history;
+	const { label, next: to } = source.partial;
+	const next = label && to ? { label, to } : null;
 	const waitingOnSlow =
 		connect &&
 		!ready &&
@@ -205,6 +211,25 @@ export default function Gather() {
 					>
 						{load.error}
 					</Animated.Text>
+				) : null}
+				{span ? (
+					<Animated.View entering={rise(0)} style={styles.history}>
+						<Text style={type.body}>
+							{span.from === span.to
+								? `Found data for ${span.from} only.`
+								: `Found data from ${span.from} to ${span.to}.`}
+						</Text>
+						{partial ? (
+							<Text style={type.note}>{source.partial.note}</Text>
+						) : null}
+						{partial && next ? (
+							<InkButton
+								label={next.label}
+								variant="line"
+								onPress={() => router.push(next.to)}
+							/>
+						) : null}
+					</Animated.View>
 				) : null}
 				{scan && !history ? (
 					<Animated.View entering={rise(900)} style={styles.history}>
