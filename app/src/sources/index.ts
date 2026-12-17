@@ -39,7 +39,7 @@ export const sources: Source[] = [
 		},
 		lost: "Rewind can’t reach Health Connect right now. Set it up again to carry on.",
 		partial:
-			"Health Connect only has what each app shared after you connected it. On Samsung Health? Its export goes back further.",
+			"Health Connect only has what each app shared after you connected it.",
 	},
 	{
 		id: "samsung",
