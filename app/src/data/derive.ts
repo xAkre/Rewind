@@ -383,6 +383,17 @@ function heartOf(
 	};
 }
 
+const SPLIT = HOUR;
+const NIGHT = 3;
+
+function richer(a: SleepRecord, b: SleepRecord) {
+	if (a.staged !== b.staged) {
+		return a.staged;
+	}
+
+	return a.end - a.start > b.end - b.start;
+}
+
 function mergedSleep(records: SleepRecord[]) {
 	const sorted = [...records].sort((a, b) => a.start - b.start);
 	const merged: SleepRecord[] = [];
@@ -390,27 +401,46 @@ function mergedSleep(records: SleepRecord[]) {
 	for (const record of sorted) {
 		const last = merged[merged.length - 1];
 
-		if (!last || record.start >= last.end) {
+		if (!last || record.start - last.end >= SPLIT) {
 			merged.push({ ...record });
 			continue;
 		}
 
+		if (twins(last, record)) {
+			if (richer(record, last)) {
+				merged[merged.length - 1] = { ...record };
+			}
+
+			continue;
+		}
+
+		const gap = Math.max(0, record.start - last.end) / 60_000;
 		const length = record.end - record.start;
 		const outside = Math.max(0, record.end - last.end);
 
-		last.awake += length > 0 ? (record.awake * outside) / length : 0;
+		last.awake +=
+			gap + (length > 0 ? (record.awake * outside) / length : 0);
 		last.end = Math.max(last.end, record.end);
+		last.staged = last.staged || record.staged;
 	}
 
 	return merged;
+}
+
+function inSmallHours(record: SleepRecord) {
+	const end = record.end + record.offset;
+	const midnight = Math.floor(end / DAY) * DAY;
+
+	return record.start + record.offset < midnight + 6 * HOUR;
 }
 
 function sleepOf(ctx: Context, raw: Raw): Year["sleep"] {
 	const nightly = Array<number>(ctx.days).fill(0);
 	const main = new Map<
 		number,
-		{ hours: number; bed: number; wake: number }
+		{ hours: number; bed: number; wake: number; record: SleepRecord }
 	>();
+	let naps = 0;
 
 	for (const record of mergedSleep(raw.sleep)) {
 		const hours = (record.end - record.start) / HOUR - record.awake / 60;
@@ -420,16 +450,31 @@ function sleepOf(ctx: Context, raw: Raw): Year["sleep"] {
 			continue;
 		}
 
-		nightly[day] += hours;
-
 		const known = main.get(day);
 
-		if (!known || hours > known.hours) {
-			main.set(day, {
-				hours,
-				bed: hourOf(record.start + record.offset),
-				wake: hourOf(record.end + record.offset),
-			});
+		if (known && hours <= known.hours) {
+			naps += hours;
+			continue;
+		}
+
+		naps += known?.hours ?? 0;
+		main.set(day, {
+			hours,
+			bed: hourOf(record.start + record.offset),
+			wake: hourOf(record.end + record.offset),
+			record,
+		});
+	}
+
+	for (const [day, night] of main) {
+		if (
+			night.hours >= NIGHT ||
+			(night.hours >= 1 && inSmallHours(night.record))
+		) {
+			nightly[day] = night.hours;
+		} else {
+			naps += night.hours;
+			main.delete(day);
 		}
 	}
 
@@ -450,12 +495,11 @@ function sleepOf(ctx: Context, raw: Raw): Year["sleep"] {
 		};
 	}
 
-	const total = sum(nights);
-	const mean = total / nights.length;
+	const total = sum(nights) + naps;
+	const mean = sum(nights) / nights.length;
 	const li = highest(nightly);
-	const real = nightly.map((h) => (h >= 2 ? h : 0));
-	const si = real.some((h) => h > 0) ? lowest(real) : lowest(nightly);
-	const proper = [...main.values()].filter((n) => n.hours >= 3);
+	const si = lowest(nightly);
+	const proper = [...main.values()].filter((n) => n.hours >= NIGHT);
 	const pool = proper.length ? proper : [...main.values()];
 	const bed = circularMean(pool.map((n) => n.bed));
 	const wake = circularMean(pool.map((n) => n.wake));

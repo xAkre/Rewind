@@ -216,6 +216,7 @@ async function sleepOf(year: number): Promise<SleepRecord[]> {
 			end,
 			offset: offsetOf(record.endZoneOffset, end),
 			awake,
+			staged: (record.stages?.length ?? 0) > 0,
 		};
 	});
 }

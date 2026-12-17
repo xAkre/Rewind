@@ -260,6 +260,7 @@ function sleepOf(table: Table, stages: Table | null, raw: Raw) {
 			end: to,
 			offset: shift,
 			awake: awake.get(row[id]) ?? 0,
+			staged: awake.has(row[id]),
 		});
 	}
 }
