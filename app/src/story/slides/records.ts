@@ -285,9 +285,10 @@ function bests(data: Year): Bests[] {
 			return true;
 		}
 
-		const t = w.top?.find((x) => x.name === r.type);
+		const kinds = r.type === "Walking" ? ["Walking", "Hiking"] : [r.type];
+		const found = (w.top ?? []).filter((x) => kinds.includes(x.name));
 
-		return !t || t.sessions >= 2;
+		return !found.length || found.reduce((n, x) => n + x.sessions, 0) >= 2;
 	});
 }
 
