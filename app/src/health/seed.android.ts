@@ -8,6 +8,14 @@ import {
 	requestPermission,
 	SleepStageType,
 } from "react-native-health-connect";
+import {
+	caseDay,
+	type Hours,
+	SLEEP_MONTH,
+	sleepCases,
+	WORKOUT_MONTH,
+	workoutCases,
+} from "./cases";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -336,11 +344,7 @@ function addHeart(day: Day, d: number, days: number, rand: () => number) {
 	}
 }
 
-export async function seedYear(
-	year: number,
-	progress: (day: number, days: number) => void,
-	last = Number.POSITIVE_INFINITY,
-) {
+async function ready() {
 	await initialize();
 	await requestPermission(
 		TYPES.map((recordType) => ({
@@ -348,6 +352,119 @@ export async function seedYear(
 			recordType,
 		})),
 	);
+}
+
+async function clear(year: number) {
+	const range = {
+		operator: "between" as const,
+		startTime: iso(new Date(year, 0, 1).getTime() - 2 * DAY),
+		endTime: iso(Date.now() + DAY),
+	};
+
+	for (const type of TYPES) {
+		await deleteRecordsByTimeRange(type, range);
+	}
+}
+
+function stagesOf(from: number, to: number, awake = 0) {
+	if (!awake) {
+		return [
+			{
+				startTime: iso(from),
+				endTime: iso(to),
+				stage: SleepStageType.LIGHT,
+			},
+		];
+	}
+
+	const mid = from + (to - from) / 2;
+
+	return [
+		{
+			startTime: iso(from),
+			endTime: iso(mid),
+			stage: SleepStageType.LIGHT,
+		},
+		{
+			startTime: iso(mid),
+			endTime: iso(mid + awake * MINUTE),
+			stage: SleepStageType.AWAKE,
+		},
+		{
+			startTime: iso(mid + awake * MINUTE),
+			endTime: iso(to),
+			stage: SleepStageType.DEEP,
+		},
+	];
+}
+
+export async function seedCases(year: number) {
+	await ready();
+	await clear(year);
+
+	const records: HealthConnectRecord[] = [];
+	const span = (month: number, k: number, [a, b]: Hours) => {
+		const midnight = new Date(year, month, caseDay(k)).getTime();
+
+		return [midnight + a * HOUR, midnight + b * HOUR];
+	};
+
+	sleepCases.forEach((c, k) => {
+		for (const sleep of c.sleeps) {
+			const [from, to] = span(SLEEP_MONTH, k, sleep.at);
+
+			records.push({
+				recordType: "SleepSession",
+				startTime: iso(from),
+				endTime: iso(to),
+				title: c.id,
+				...(sleep.stages
+					? { stages: stagesOf(from, to, sleep.awake) }
+					: {}),
+			});
+		}
+	});
+
+	workoutCases.forEach((c, k) => {
+		for (const workout of c.workouts) {
+			const [from, to] = span(WORKOUT_MONTH, k, workout.at);
+
+			records.push({
+				recordType: "ExerciseSession",
+				startTime: iso(from),
+				endTime: iso(to),
+				exerciseType: workout.type,
+				title: c.id,
+			});
+		}
+
+		for (const distance of c.distance ?? []) {
+			const [from, to] = span(WORKOUT_MONTH, k, distance.at);
+
+			records.push({
+				recordType: "Distance",
+				startTime: iso(from),
+				endTime: iso(to),
+				distance: { value: distance.km * 1000, unit: "meters" },
+			});
+		}
+	});
+
+	for (const type of TYPES) {
+		const same = records.filter((r) => r.recordType === type);
+
+		if (same.length) {
+			await insertRecords(same);
+		}
+	}
+}
+
+export async function seedYear(
+	year: number,
+	progress: (day: number, days: number) => void,
+	last = Number.POSITIVE_INFINITY,
+) {
+	await ready();
 
 	const first = new Date(year, 0, 1).getTime();
 	const now = Date.now();
@@ -355,15 +472,7 @@ export async function seedYear(
 		Math.floor((now - first) / DAY),
 		Math.round((new Date(year + 1, 0, 1).getTime() - first) / DAY),
 	);
-	const range = {
-		operator: "between" as const,
-		startTime: iso(first - 2 * DAY),
-		endTime: iso(now + DAY),
-	};
-
-	for (const type of TYPES) {
-		await deleteRecordsByTimeRange(type, range);
-	}
+	await clear(year);
 
 	const rand = random(2026);
 	const pending = new Map<RecordType, HealthConnectRecord[]>(

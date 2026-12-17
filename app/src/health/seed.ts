@@ -5,3 +5,7 @@ export async function seedYear(
 ) {
 	throw new Error("Seeding needs Health Connect on Android.");
 }
+
+export async function seedCases(_year: number) {
+	throw new Error("Seeding needs Health Connect on Android.");
+}
