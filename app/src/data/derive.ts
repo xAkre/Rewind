@@ -681,12 +681,18 @@ function recordsOf(ctx: Context, sessions: Session[]): Records {
 	return records;
 }
 
+const FEW = 5;
+
 function basalOf(kcal: number[]) {
 	const sorted = kcal.filter((v) => v > 0).sort((a, b) => a - b);
-	const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+	const median = sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;
 
 	if (median < 1200) {
 		return 0;
+	}
+
+	if (sorted.length < FEW) {
+		return sorted[0];
 	}
 
 	const full = sorted.filter((v) => v >= 0.6 * median);
@@ -700,7 +706,10 @@ function energyOf(ctx: Context, raw: Raw, sessions: Session[]): Year["energy"] {
 		? raw.kcalMonths
 		: byMonth(ctx, daily);
 	const basal = basalOf(daily);
-	const counted = countByMonth(ctx, (i) => daily[i] > 0 || raw.steps[i] > 0);
+	const days = raw.kcalDays;
+	const counted = countByMonth(ctx, (i) =>
+		days ? i >= days.first && i <= days.last : daily[i] > 0,
+	);
 	const logged = months.map((v, m) =>
 		v > 0 ? counted[m] || ctx.daysInMonth[m] : 0,
 	);
