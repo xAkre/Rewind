@@ -90,7 +90,19 @@ export default function Gather() {
 	);
 	const ready = !!load.data;
 	const span = load.data?.span;
+	const spans = load.data?.spans;
 	const partial = !!span && span.first >= LATE && history;
+	const datesOf = (id: ChapterId) => {
+		const range = spans?.[id];
+
+		if (!range) {
+			return "ready";
+		}
+
+		return range.from === range.to
+			? range.from
+			: `${range.from} – ${range.to}`;
+	};
 	const waitingOnSlow =
 		connect &&
 		!ready &&
@@ -175,7 +187,7 @@ export default function Gather() {
 								color={chapter.ink}
 								detail={
 									read
-										? "ready"
+										? datesOf(chapter.id)
 										: found
 											? (noteOf(chapter.id) ?? "reading")
 											: presence
@@ -210,19 +222,13 @@ export default function Gather() {
 						{load.error}
 					</Animated.Text>
 				) : null}
-				{span ? (
-					<Animated.View entering={rise(0)} style={styles.history}>
-						<Text style={type.body}>
-							{span.from === span.to
-								? `Found data for ${span.from} only.`
-								: `Found data from ${span.from} to ${span.to}.`}
-						</Text>
-						{partial ? (
-							<Text style={[type.note, styles.hint]}>
-								{source.partial}
-							</Text>
-						) : null}
-					</Animated.View>
+				{partial ? (
+					<Animated.Text
+						entering={rise(0)}
+						style={[type.note, styles.hint, styles.history]}
+					>
+						{source.partial}
+					</Animated.Text>
 				) : null}
 				{scan && !history ? (
 					<Animated.Text

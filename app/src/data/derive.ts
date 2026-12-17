@@ -1,5 +1,12 @@
 import { verdictFor } from "@/story/slides/verdict";
-import type { Best, DayWorkout, Records, Workout, Year } from "@/story/year";
+import type {
+	Best,
+	DayWorkout,
+	Range,
+	Records,
+	Workout,
+	Year,
+} from "@/story/year";
 import { duringPhrase, exerciseOf } from "./exercise";
 import {
 	type Calendar,
@@ -12,7 +19,7 @@ import {
 	sum,
 	topPercent,
 } from "./figures";
-import { daysIn, type Raw, type SleepRecord } from "./raw";
+import { type Days, daysIn, type Raw, type SleepRecord } from "./raw";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -617,48 +624,54 @@ function energyOf(ctx: Context, raw: Raw, sessions: Session[]): Year["energy"] {
 	};
 }
 
-function spanOf(ctx: Context, raw: Raw): Year["span"] {
-	const has = Array<boolean>(ctx.days).fill(false);
-	const mark = (i: number) => {
-		if (i >= 0 && i < ctx.days) {
-			has[i] = true;
-		}
-	};
+function rangeOf(ctx: Context, days: number[]): Range | undefined {
+	const inside = days.filter((i) => i >= 0 && i < ctx.days);
 
-	for (let i = 0; i < ctx.days; i++) {
-		if (
-			raw.steps[i] > 0 ||
-			raw.metres[i] > 0 ||
-			raw.litres[i] > 0 ||
-			raw.kcal[i] > 0
-		) {
-			mark(i);
-		}
-	}
-
-	for (const record of raw.sleep) {
-		mark(ctx.dayAt(record.end + record.offset));
-	}
-
-	for (const record of raw.exercise) {
-		mark(ctx.dayAt(record.start + record.offset));
-	}
-
-	const first = has.indexOf(true);
-
-	if (first < 0) {
+	if (!inside.length) {
 		return undefined;
 	}
 
-	const last = has.lastIndexOf(true);
+	const first = Math.min(...inside);
+	const last = Math.max(...inside);
 
 	return { first, last, from: ctx.label(first), to: ctx.label(last) };
+}
+
+function daysWith(values: number[]) {
+	return values.flatMap((v, i) => (v > 0 ? [i] : []));
+}
+
+function ends(days: Days | null) {
+	return days ? [days.first, days.last] : [];
+}
+
+function spansOf(ctx: Context, raw: Raw): NonNullable<Year["spans"]> {
+	return {
+		steps: rangeOf(ctx, [...daysWith(raw.steps), ...daysWith(raw.metres)]),
+		sleep: rangeOf(
+			ctx,
+			raw.sleep.map((record) => ctx.dayAt(record.end + record.offset)),
+		),
+		heart: rangeOf(ctx, ends(raw.heart.days)),
+		water: rangeOf(ctx, daysWith(raw.litres)),
+		workouts: rangeOf(
+			ctx,
+			raw.exercise.map((record) =>
+				ctx.dayAt(record.start + record.offset),
+			),
+		),
+		energy: rangeOf(
+			ctx,
+			raw.kcalDays ? ends(raw.kcalDays) : daysWith(raw.kcal),
+		),
+	};
 }
 
 export function yearFrom(raw: Raw): Year {
 	const ctx = context(raw.year);
 	const sessions = sessionsOf(ctx, raw);
 	const steps = stepsOf(ctx, raw, sessions);
+	const spans = spansOf(ctx, raw);
 	const year: Year = {
 		year: raw.year,
 		months: [...ctx.months],
@@ -673,7 +686,13 @@ export function yearFrom(raw: Raw): Year {
 		energy: energyOf(ctx, raw, sessions),
 		verdict: { type: "", traits: [], reason: "" },
 		records: recordsOf(ctx, sessions),
-		span: spanOf(ctx, raw),
+		span: rangeOf(
+			ctx,
+			Object.values(spans).flatMap((range) =>
+				range ? [range.first, range.last] : [],
+			),
+		),
+		spans,
 	};
 	const verdict = verdictFor(year);
 

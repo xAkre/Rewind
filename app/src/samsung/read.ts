@@ -428,8 +428,12 @@ async function heartOf(
 					-new Date(time).getTimezoneOffset() * 60_000),
 		);
 	const heart = raw.heart;
+	const days = hours.map((bucket) =>
+		dayIn(raw, bucket.start + bucket.offset),
+	);
 
 	heart.average = timeAverage(hours);
+	heart.days = { first: Math.min(...days), last: Math.max(...days) };
 	note("peak");
 	const peak = await bestOf(hours, true, sampler);
 	note("low");

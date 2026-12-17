@@ -4,6 +4,8 @@ export type Span = {
 	offset: number;
 };
 
+export type Days = { first: number; last: number };
+
 export type SleepRecord = Span & {
 	awake: number;
 };
@@ -20,6 +22,7 @@ export type Raw = {
 	metres: number[];
 	kcal: number[];
 	kcalMonths: number[];
+	kcalDays: Days | null;
 	litres: number[];
 	heart: {
 		average: number;
@@ -29,6 +32,7 @@ export type Raw = {
 		lowDay: number;
 		peakAt: number | null;
 		lowAt: number | null;
+		days: Days | null;
 	};
 	resting: number[];
 	sleep: SleepRecord[];
@@ -66,6 +70,7 @@ export function emptyRaw(year: number): Raw {
 		metres: zeros(),
 		kcal: zeros(),
 		kcalMonths: Array<number>(12).fill(0),
+		kcalDays: null,
 		litres: zeros(),
 		heart: {
 			average: 0,
@@ -75,6 +80,7 @@ export function emptyRaw(year: number): Raw {
 			lowDay: -1,
 			peakAt: null,
 			lowAt: null,
+			days: null,
 		},
 		resting: Array<number>(12).fill(0),
 		sleep: [],

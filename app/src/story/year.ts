@@ -20,6 +20,8 @@ export type Records = {
 	calories?: Progression;
 };
 
+export type Range = { first: number; last: number; from: string; to: string };
+
 export type Year = {
 	year: number;
 	months: string[];
@@ -115,5 +117,6 @@ export type Year = {
 		reason: string;
 	};
 	records?: Records;
-	span?: { first: number; last: number; from: string; to: string };
+	span?: Range;
+	spans?: Partial<Record<string, Range>>;
 };
