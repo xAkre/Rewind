@@ -1,6 +1,8 @@
 import { health } from "@/health/client";
+import { importedYear } from "@/samsung/store";
 import type { Year } from "@/story/year";
 import { yearFrom } from "./derive";
+import { mergeRaw } from "./merge";
 import type { Part } from "./raw";
 
 export type YearLoad = {
@@ -43,7 +45,7 @@ export function loadYear(year: number, fresh = false): YearLoad {
 				tell();
 			},
 		})
-		.then(yearFrom);
+		.then(async (raw) => yearFrom(mergeRaw(raw, await importedYear(year))));
 	const load: Load = {
 		full,
 		done: () => [...done],
