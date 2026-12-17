@@ -34,6 +34,8 @@ export type Raw = {
 		peakAt: number | null;
 		lowAt: number | null;
 		days: Days | null;
+		hours: number;
+		seen: number;
 	};
 	resting: number[];
 	sleep: SleepRecord[];
@@ -82,6 +84,8 @@ export function emptyRaw(year: number): Raw {
 			peakAt: null,
 			lowAt: null,
 			days: null,
+			hours: 0,
+			seen: 0,
 		},
 		resting: Array<number>(12).fill(0),
 		sleep: [],

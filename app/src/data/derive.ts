@@ -362,7 +362,7 @@ function heartOf(
 	const lowDuring = h.lowAt !== null && asleep(h.lowAt) ? "sleep" : "";
 	const months = raw.resting.map((v) => (v > 0 ? Math.round(v) : null));
 	const known = months.filter((v): v is number => v !== null);
-	const worn = raw.steps.filter((v) => v > 0).length;
+	const covered = h.days ? h.days.last - h.days.first + 1 : 0;
 
 	return {
 		restingStart: known[0] ?? 0,
@@ -379,7 +379,9 @@ function heartOf(
 			date: ctx.label(h.lowDay),
 		},
 		average: Math.round(h.average),
-		...(h.average > 0 && worn ? { days: worn } : {}),
+		...(h.average > 0 && covered
+			? { days: covered, hours: h.hours, seen: h.seen }
+			: {}),
 	};
 }
 

@@ -56,6 +56,8 @@ export type Year = {
 		lowest: { value: number; during: string; date?: string };
 		average?: number;
 		days?: number;
+		hours?: number;
+		seen?: number;
 	};
 	sleep: {
 		hours: number;

@@ -779,6 +779,8 @@ function restingCopy(data: Year): Seg[][] | null {
 	];
 }
 
+const ENOUGH = { hours: 24, days: 3 };
+
 function beatsCopy(average: number, days: number): Seg[][] {
 	const year = days >= 300;
 	const total = average * 1440 * (year ? days : 365);
@@ -1762,8 +1764,22 @@ export const heart = defineSlide<Scene>({
 	ink: ink.oxblood,
 	theme: "inverted",
 	dur: (data) => plan(data).sub + HOLD,
-	skip: (data) =>
-		leadOf(data) ? false : "No heart rate recorded this year.",
+	skip: (data) => {
+		if (!leadOf(data)) {
+			return "No heart rate recorded this year.";
+		}
+
+		const { hours, seen } = data.heart;
+
+		if (
+			hours !== undefined &&
+			(hours < ENOUGH.hours || (seen ?? 0) < ENOUGH.days)
+		) {
+			return "Too few heart readings for a fair picture.";
+		}
+
+		return false;
+	},
 	build,
 	taps: (s) => [
 		{ at: T0, strong: true },

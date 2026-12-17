@@ -341,10 +341,11 @@ async function heartOf(year: number, heart: Raw["heart"], note: Note) {
 	}
 
 	heart.average = timeAverage(hours);
-	heart.days = {
-		first: localDay(year, hours[0].start),
-		last: localDay(year, hours[hours.length - 1].start),
-	};
+	const days = hours.map((hour) => localDay(year, hour.start));
+
+	heart.days = { first: Math.min(...days), last: Math.max(...days) };
+	heart.hours = hours.length;
+	heart.seen = new Set(days).size;
 	const near = (label: string) => (hour: Hour) => {
 		note(`${label} ${dayName(year, localDay(year, hour.start))}`);
 

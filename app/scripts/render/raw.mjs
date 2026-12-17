@@ -211,6 +211,9 @@ function summarise(raw) {
 		lowDay,
 		peakAt: daily.peakAt,
 		lowAt: daily.lowAt,
+		days: { first: seen[0], last: seen[seen.length - 1] },
+		hours: seen.length * 24,
+		seen: seen.length,
 	};
 
 	return raw;
