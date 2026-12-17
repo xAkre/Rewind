@@ -81,6 +81,34 @@ export function exerciseOf(type: number): Exercise {
 	return types[type] ?? { name: "Other", kind: "workout" };
 }
 
+const SPORT: Record<string, string> = {
+	Treadmill: "Running",
+	Hiking: "Walking",
+	Snowshoeing: "Walking",
+	"Indoor cycling": "Cycling",
+	Weights: "Strength",
+	Calisthenics: "Strength",
+	HIIT: "Strength",
+	"Boot camp": "Strength",
+	"Rowing machine": "Rowing",
+	"Stair machine": "Stairs",
+	"Ice skating": "Skating",
+	"Roller hockey": "Ice hockey",
+};
+
+function sportOf(type: number) {
+	const { name } = exerciseOf(type);
+
+	return name === "Other" ? null : (SPORT[name] ?? name);
+}
+
+export function sameSport(a: number, b: number) {
+	const x = sportOf(a);
+	const y = sportOf(b);
+
+	return !x || !y || x === y;
+}
+
 const bare: Record<string, string> = {
 	yoga: "yoga",
 	pilates: "Pilates",

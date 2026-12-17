@@ -8,7 +8,7 @@ import type {
 	Workout,
 	Year,
 } from "@/story/year";
-import { duringPhrase, exerciseOf } from "./exercise";
+import { duringPhrase, exerciseOf, sameSport } from "./exercise";
 import {
 	type Calendar,
 	clock,
@@ -192,7 +192,10 @@ function distinctWorkouts(records: ExerciseRecord[]) {
 				break;
 			}
 
-			if (twins(kept[i], record)) {
+			if (
+				twins(kept[i], record) &&
+				sameSport(kept[i].type, record.type)
+			) {
 				twin = i;
 				break;
 			}
