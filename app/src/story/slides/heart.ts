@@ -21,6 +21,7 @@ import {
 } from "../motion";
 import { eraser, faded, fill, stroke } from "../paint";
 import { seeded } from "../random";
+import { skips } from "../shown";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
 import { makeText, type Text, type TextStyle } from "../text";
 import { makeLine, type Segment } from "../words";
@@ -778,8 +779,6 @@ function restingCopy(data: Year): Seg[][] | null {
 		[{ text: span }],
 	];
 }
-
-const ENOUGH = { hours: 24, days: 3 };
 
 function beatsCopy(average: number, days: number): Seg[][] {
 	const year = days >= 300;
@@ -1764,22 +1763,7 @@ export const heart = defineSlide<Scene>({
 	ink: ink.oxblood,
 	theme: "inverted",
 	dur: (data) => plan(data).sub + HOLD,
-	skip: (data) => {
-		if (!leadOf(data)) {
-			return "No heart rate recorded this year.";
-		}
-
-		const { hours, seen } = data.heart;
-
-		if (
-			hours !== undefined &&
-			(hours < ENOUGH.hours || (seen ?? 0) < ENOUGH.days)
-		) {
-			return "Too few heart readings for a fair picture.";
-		}
-
-		return false;
-	},
+	skip: skips.heart,
 	build,
 	taps: (s) => [
 		{ at: T0, strong: true },

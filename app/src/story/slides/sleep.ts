@@ -15,6 +15,7 @@ import {
 	StrokeCap,
 	TileMode,
 } from "@shopify/react-native-skia";
+import { hoursOf } from "@/data/figures";
 import { ink } from "@/theme/ink";
 import {
 	bezier,
@@ -32,6 +33,7 @@ import {
 } from "../motion";
 import { eraser, faded, fill, stroke } from "../paint";
 import { seeded } from "../random";
+import { skips } from "../shown";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
 import { makeText, type Text, type TextStyle } from "../text";
 import { makeLine } from "../words";
@@ -46,7 +48,6 @@ const SHORT_NIGHT = 6;
 const LABEL_W = 46;
 const LABEL_H = 13;
 const MARGIN = 24;
-const MIN_NIGHTS = 7;
 
 const T = {
 	first: 0.45,
@@ -498,14 +499,6 @@ const CONSTELLATIONS: [Star[], string][] = [
 	],
 ];
 
-const toHours = (hm: string) => {
-	const [h, m] = String(hm || "")
-		.split(":")
-		.map(Number);
-
-	return h + m / 60;
-};
-
 const angle = (h: number) => (h / 24) * TAU;
 
 const plural = (n: number, one: string, many = `${one}s`) =>
@@ -560,7 +553,7 @@ type Box = [number, number, number, number];
 
 function model(sleep: Year["sleep"]) {
 	const rand = seeded(511);
-	const clockBed = toHours(sleep.bedtime);
+	const clockBed = hoursOf(sleep.bedtime);
 	const bed = clockBed < 12 ? clockBed + 24 : clockBed;
 	const late = bed >= 24;
 	const tracked: { day: number; len: number }[] = [];
@@ -609,7 +602,7 @@ function model(sleep: Year["sleep"]) {
 	});
 
 	const aBed = angle(bed) - TAU;
-	const aWake = angle(toHours(sleep.wake));
+	const aWake = angle(hoursOf(sleep.wake));
 	const tip = (a: number, r: number): Pt => [
 		D.cx + Math.sin(a) * r,
 		D.cy - Math.cos(a) * r,
@@ -1040,7 +1033,7 @@ function rotatedBox(x: number, y: number, w: number, h: number, deg: number) {
 function build({ data, fonts, theme, density }: BuildContext) {
 	const sleep = data.sleep;
 	const type =
-		sleep.type || typeOf(toHours(sleep.bedtime), toHours(sleep.wake));
+		sleep.type || typeOf(hoursOf(sleep.bedtime), hoursOf(sleep.wake));
 	const m = model(sleep);
 	const nights = m.nights;
 	const n = nights.length;
@@ -2463,26 +2456,7 @@ export const sleep = defineSlide<Scene>({
 	ink: ink.indigo,
 	theme: "inverted",
 	dur: 13,
-	skip(data) {
-		const s = data.sleep;
-		const nights = (s?.nightly || []).filter((v) => v > 0).length;
-
-		if (
-			!s ||
-			!(s.hours > 0) ||
-			!nights ||
-			!Number.isFinite(toHours(s.bedtime)) ||
-			!Number.isFinite(toHours(s.wake))
-		) {
-			return "No sleep tracked this year.";
-		}
-
-		if (nights < MIN_NIGHTS) {
-			return `Only ${plural(nights, "night")} of sleep tracked: too few for a pattern.`;
-		}
-
-		return false;
-	},
+	skip: skips.sleep,
 	build,
 	taps: (s) => [
 		{
