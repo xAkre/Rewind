@@ -8,15 +8,14 @@ import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
 import { YearBoard } from "@/components/YearBoard";
-import { readerOf } from "@/data/load";
 import type { Part } from "@/data/raw";
-import { choice } from "@/data/source";
 import { rewindYear } from "@/data/year";
 import { type ChapterId, chapters } from "@/health/chapters";
 import { health } from "@/health/client";
 import type { Presence, Scan } from "@/health/types";
 import { useOnForeground } from "@/hooks/useOnForeground";
 import { useYearData } from "@/hooks/useYearData";
+import { currentSource } from "@/sources";
 import { muted } from "@/theme/ink";
 import { rise } from "@/theme/motion";
 import { type } from "@/theme/type";
@@ -43,21 +42,19 @@ export default function Gather() {
 	const [scan, setScan] = useState<Scan | null>(null);
 	const [history, setHistory] = useState(true);
 	const [lost, setLost] = useState(false);
-	const source = choice().source;
-	const samsung = source === "samsung";
+	const source = currentSource();
+	const connect = source.id === "health";
 
 	const look = useCallback(async () => {
 		const [result, access] = await Promise.all([
-			readerOf(source)
-				.scan(year)
-				.catch(() => null),
-			source === "health" ? health.currentAccess() : null,
+			source.scan(year).catch(() => null),
+			connect ? health.currentAccess().catch(() => null) : null,
 		]);
 
-		setLost(!result && source === "samsung");
+		setLost(!result);
 		setScan(result);
 		setHistory(access?.history ?? true);
-	}, [year, source]);
+	}, [year, source, connect]);
 
 	useEffect(() => {
 		look();
@@ -91,7 +88,7 @@ export default function Gather() {
 	);
 	const ready = !!load.data;
 	const waitingOnSlow =
-		!samsung &&
+		connect &&
 		!ready &&
 		reading.length > 0 &&
 		reading.every((chapter) => slow.includes(chapter.id));
@@ -101,15 +98,15 @@ export default function Gather() {
 			<Paper>
 				<Brand year={year} />
 				<Message
-					kicker="Samsung Health"
-					title="Can’t open"
-					accent="your export."
-					body="Rewind can no longer read the export folder. It may have been moved or deleted. Choose it again to carry on."
+					kicker={source.name}
+					title="Can’t read"
+					accent="your data."
+					body={source.lost}
 					art={<YearBoard year={year} empty />}
 				>
 					<InkButton
-						label="Choose the export"
-						onPress={() => router.replace("/samsung")}
+						label="Set it up again"
+						onPress={() => router.replace(source.setup)}
 					/>
 				</Message>
 			</Paper>
@@ -120,38 +117,25 @@ export default function Gather() {
 		return (
 			<Paper>
 				<Brand year={year} />
-				{samsung ? (
-					<Message
-						kicker={`Nothing found in ${year}`}
-						title="Nothing to"
-						accent="play back yet."
-						body={`This Samsung Health export has nothing from ${year} that Rewind can read. A newer export might.`}
-						art={<YearBoard year={year} empty />}
-					>
-						<InkButton
-							label="Choose another export"
-							onPress={() => router.replace("/samsung")}
-						/>
-					</Message>
-				) : (
-					<Message
-						kicker={`Nothing found in ${year}`}
-						title="Nothing to"
-						accent="play back yet."
-						body="Health Connect has nothing from this year that Rewind can read. Check which apps write to it, or what you’ve shared."
-						art={<YearBoard year={year} empty />}
-					>
-						<InkButton
-							label="Open Health Connect"
-							onPress={health.openSettings}
-						/>
+				<Message
+					kicker={`Nothing found in ${year}`}
+					title="Nothing to"
+					accent="play back yet."
+					body={source.empty.body(year)}
+					art={<YearBoard year={year} empty />}
+				>
+					<InkButton
+						label={source.empty.label}
+						onPress={source.empty.act}
+					/>
+					{source.empty.recheck ? (
 						<InkButton
 							label="Check again"
 							variant="line"
 							onPress={look}
 						/>
-					</Message>
-				)}
+					) : null}
+				</Message>
 			</Paper>
 		);
 	}

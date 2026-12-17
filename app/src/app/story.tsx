@@ -5,9 +5,9 @@ import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
 import { StoryPlayer } from "@/components/StoryPlayer";
-import { choice } from "@/data/source";
 import { rewindYear } from "@/data/year";
 import { useYearData } from "@/hooks/useYearData";
+import { currentSource } from "@/sources";
 import { applyCase } from "@/story/cases";
 import { sampleYear } from "@/story/sample";
 
@@ -34,11 +34,7 @@ export default function Story() {
 		return (
 			<Paper>
 				<Message
-					kicker={
-						choice().source === "samsung"
-							? "Samsung Health"
-							: "Health Connect"
-					}
+					kicker={currentSource().name}
 					title="Couldn’t read"
 					accent="your year."
 					body={real.error}
