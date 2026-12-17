@@ -30,6 +30,7 @@ import {
 	spring,
 } from "../motion";
 import { eraser, faded, fill, glyphPath, stroke } from "../paint";
+import { shownIn } from "../shown";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
 import { daysOf } from "../span";
 import { makeFont, makeText, type Text, type TextStyle } from "../text";
@@ -358,6 +359,7 @@ function facts(data: VerdictYear) {
 		pool,
 		hasSteps: stepDays > 0,
 		hasSleep:
+			shownIn(data)("sleep") &&
 			!!sl.type &&
 			((sl.hours || 0) > 0 || (sl.nightly || []).some((h) => h > 0)),
 		activeDays: sum(active),

@@ -29,6 +29,7 @@ import {
 	spring,
 } from "../motion";
 import { faded, fill, stroke } from "../paint";
+import { shownIn } from "../shown";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
 import { makeFont, makeText, type Text } from "../text";
 import { type Digits, drawNumber, makeDigits, numberWidth } from "../words";
@@ -341,25 +342,34 @@ type Item = {
 type Callout = Item & { at: [number, number]; room: number; max: number };
 
 function figures(d: Year): Record<Key, number | null> {
-	const steps =
-		d.steps.total > 0 ? d.steps.total : positive(d.steps.daily) || null;
+	const shown = shownIn(d);
+	const steps = !shown("steps")
+		? null
+		: d.steps.total > 0
+			? d.steps.total
+			: positive(d.steps.daily) || null;
 	const months = d.heart.restingMonthly.filter(
 		(v): v is number => v !== null && v > 0,
 	);
 
 	return {
-		sleep:
-			d.sleep.hours > 0
+		sleep: !shown("sleep")
+			? null
+			: d.sleep.hours > 0
 				? d.sleep.hours
 				: Math.round(positive(d.sleep.nightly)) || null,
-		workouts: d.workouts.sessions > 0 ? d.workouts.sessions : null,
-		heart:
-			d.heart.restingEnd > 0
+		workouts:
+			shown("workouts") && d.workouts.sessions > 0
+				? d.workouts.sessions
+				: null,
+		heart: !shown("heart")
+			? null
+			: d.heart.restingEnd > 0
 				? d.heart.restingEnd
 				: months.length
 					? months[months.length - 1]
 					: null,
-		water: d.water.litres > 0 ? d.water.litres : null,
+		water: shown("water") && d.water.litres > 0 ? d.water.litres : null,
 		calories: d.energy.totalKcal > 0 ? d.energy.totalKcal : null,
 		steps,
 		active: steps && d.steps.activeDays > 0 ? d.steps.activeDays : null,
