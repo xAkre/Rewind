@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { Brand } from "@/components/Brand";
 import { InkButton } from "@/components/InkButton";
@@ -18,6 +18,8 @@ const steps = [
 	"Come back here and choose the folder it saved, in Download › Samsung Health.",
 	"Rewind reads it right here on your phone. Nothing is uploaded.",
 ];
+
+const ISSUES = "https://github.com/xAkre/Health-Connect-Rewind/issues";
 
 type State = "idle" | "picking" | { failed: string };
 
@@ -88,6 +90,20 @@ export default function Samsung() {
 						</Animated.View>
 					))}
 				</View>
+				<Animated.Text
+					entering={rise(760)}
+					style={[type.note, styles.caveat]}
+				>
+					Samsung doesn’t document this export, so a Samsung Health
+					update could change it. If something looks wrong,{" "}
+					<Text
+						style={styles.link}
+						onPress={() => Linking.openURL(ISSUES)}
+					>
+						open an issue on GitHub
+					</Text>
+					.
+				</Animated.Text>
 			</ScrollView>
 			<Animated.View entering={rise(800)} style={styles.foot}>
 				{typeof state === "object" ? (
@@ -154,6 +170,13 @@ const styles = StyleSheet.create({
 		flex: 1,
 		fontSize: 17,
 		lineHeight: 24,
+	},
+	caveat: {
+		marginTop: 32,
+	},
+	link: {
+		color: ink.black,
+		textDecorationLine: "underline",
 	},
 	foot: {
 		gap: 12,
