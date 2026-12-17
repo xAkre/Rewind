@@ -31,6 +31,7 @@ import {
 } from "../motion";
 import { eraser, faded, fill, glyphPath, stroke } from "../paint";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
+import { daysOf } from "../span";
 import { makeFont, makeText, type Text, type TextStyle } from "../text";
 import { drawNumber, makeDigits, numberWidth } from "../words";
 import type { Year } from "../year";
@@ -330,6 +331,7 @@ function facts(data: VerdictYear) {
 		.filter((k) => k.sessions > 0)
 		.sort((a, b) => b.sessions - a.sessions);
 	const sessions = w.sessions || sum(kinds.map((k) => k.sessions));
+	const weeks = Math.max(1, (daysOf(data, "workouts") || 365) / 7);
 	const M = data.months;
 	const sl = data.sleep;
 	let period = "this year";
@@ -364,6 +366,12 @@ function facts(data: VerdictYear) {
 		maxActive: pooled.length ? Math.max(...pooled) : 0,
 		first4: span(0, 4),
 		last4: span(8, 12),
+		startMonth: Math.max(
+			0,
+			stepRec.slice(0, 4).findIndex((d) => d > 0),
+		),
+		short: pool.length < 3,
+		perWeek: sessions / weeks,
 		period,
 		week,
 		weekend: week ? (week[5] + week[6]) / 2 : 0,
@@ -480,7 +488,8 @@ const TYPES: Rule[] = [
 		reason: (x) => {
 			const r = x.last4 / x.first4;
 			const M = x.data.months;
-			const start = `${M[0]} to ${M[3]}`;
+			const start =
+				x.startMonth === 3 ? M[3] : `${M[x.startMonth]} to ${M[3]}`;
 			let l2 = `up ${Math.round((r - 1) * 100)}% on ${start}.`;
 
 			if (r >= 3) {
@@ -541,7 +550,7 @@ const TYPES: Rule[] = [
 		type: "The All-Rounder",
 		trait: "versatile",
 		test: (x) =>
-			x.sessions >= 52 &&
+			x.perWeek >= 1 &&
 			x.kinds.length >= 4 &&
 			x.kinds.filter((k) => k.sessions >= 0.1 * x.sessions).length >= 4 &&
 			x.kinds[0].sessions <= 1.5 * x.kinds[1].sessions,
@@ -558,21 +567,25 @@ const TYPES: Rule[] = [
 		trait: "consistent",
 		test: (x) =>
 			x.hasSteps &&
-			x.pool.length >= 3 &&
-			x.activeDays >= 0.49 * x.recorded &&
-			(x.minActive >= 0.7 * x.meanActive ||
-				(x.activeDays >= 0.8 * x.recorded && x.minActive >= 10)),
+			(x.short
+				? x.dailyAvg >= 6000 && x.activeDays >= 0.8 * x.recorded
+				: x.activeDays >= 0.49 * x.recorded &&
+					(x.minActive >= 0.7 * x.meanActive ||
+						(x.activeDays >= 0.8 * x.recorded &&
+							x.minActive >= 10))),
 		reason: (x) => ({
 			n: x.activeDays,
 			l1: `{n} active days out of ${fmt(x.recorded)},`,
 			l2:
 				x.activeDays >= x.recorded
 					? "not a single one missed."
-					: `and not one month under ${inWords(floorOf(x))}.`,
+					: x.short
+						? "hardly a day missed."
+						: `and no full month under ${inWords(floorOf(x))}.`,
 		}),
 		evidence: (x) =>
 			dayTally(x, {
-				line: x.activeDays >= x.recorded ? null : floorOf(x),
+				line: x.activeDays >= x.recorded || x.short ? null : floorOf(x),
 			}),
 	},
 	{
@@ -581,10 +594,8 @@ const TYPES: Rule[] = [
 		trait: "unhurried",
 		test: (x) =>
 			x.hasSteps
-				? x.dailyAvg < 6000 ||
-					x.activeDays < 0.49 * x.recorded ||
-					x.pool.length < 3
-				: x.sessions < 52,
+				? x.dailyAvg < 6000 || x.activeDays < 0.49 * x.recorded
+				: x.perWeek < 1,
 		reason: (x) => {
 			if (fewActive(x)) {
 				return {
@@ -638,12 +649,14 @@ const TYPES: Rule[] = [
 				? {
 						n: x.activeDays,
 						l1: `{n} active days ${x.period},`,
-						l2: `anywhere from ${x.minActive} to ${x.maxActive} a month.`,
+						l2: x.short
+							? `out of ${fmt(x.recorded)} on record.`
+							: `anywhere from ${x.minActive} to ${x.maxActive} a month.`,
 					}
 				: {
 						n: x.sessions,
 						l1: `{n} workouts ${x.period},`,
-						l2: `about ${inWords(Math.round(x.sessions / 52))} a week.`,
+						l2: `about ${inWords(Math.round(x.perWeek))} a week.`,
 					},
 		evidence: (x) =>
 			x.hasSteps
