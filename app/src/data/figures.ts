@@ -4,6 +4,7 @@ export type Calendar = {
 };
 
 const landmarks: [string, number][] = [
+	["Marathon to Athens", 40],
 	["London to Oxford", 84],
 	["London to Birmingham", 163],
 	["London to Manchester", 262],
@@ -58,13 +59,9 @@ export function topPercent(avg: number) {
 }
 
 export function landmark(km: number) {
-	const target = Math.max(1, km);
+	const passed = landmarks.filter(([, distance]) => distance <= km);
 
-	return landmarks.reduce((a, b) =>
-		Math.abs(Math.log(b[1] / target)) < Math.abs(Math.log(a[1] / target))
-			? b
-			: a,
-	)[0];
+	return passed.length ? passed[passed.length - 1][0] : "";
 }
 
 export function clock(h: number) {
