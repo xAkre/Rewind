@@ -91,8 +91,6 @@ export default function Gather() {
 	const ready = !!load.data;
 	const span = load.data?.span;
 	const partial = !!span && span.first >= LATE && history;
-	const { label, next: to } = source.partial;
-	const next = label && to ? { label, to } : null;
 	const waitingOnSlow =
 		connect &&
 		!ready &&
@@ -220,14 +218,9 @@ export default function Gather() {
 								: `Found data from ${span.from} to ${span.to}.`}
 						</Text>
 						{partial ? (
-							<Text style={type.note}>{source.partial.note}</Text>
-						) : null}
-						{partial && next ? (
-							<InkButton
-								label={next.label}
-								variant="line"
-								onPress={() => router.push(next.to)}
-							/>
+							<Text style={[type.note, styles.hint]}>
+								{source.partial}
+							</Text>
 						) : null}
 					</Animated.View>
 				) : null}
@@ -280,6 +273,10 @@ const styles = StyleSheet.create({
 	history: {
 		marginTop: 24,
 		gap: 14,
+	},
+	hint: {
+		fontSize: 17,
+		lineHeight: 24,
 	},
 	foot: {
 		paddingTop: 12,
