@@ -1,21 +1,14 @@
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { Brand } from "@/components/Brand";
 import { InkButton } from "@/components/InkButton";
 import { Paper } from "@/components/Paper";
+import { choice, choose, type Folder } from "@/data/source";
 import { rewindYear } from "@/data/year";
+import { madeOn } from "@/samsung/client";
 import { pickExport } from "@/samsung/folder";
-import { readExport } from "@/samsung/read";
-import {
-	type Imported,
-	imported,
-	madeOn,
-	onImport,
-	removeImport,
-	saveImport,
-} from "@/samsung/store";
 import { ink } from "@/theme/ink";
 import { rise } from "@/theme/motion";
 import { type } from "@/theme/type";
@@ -23,68 +16,40 @@ import { type } from "@/theme/type";
 const steps = [
 	"In Samsung Health, open Settings and tap Download personal data.",
 	"Come back here and choose the folder it saved, in Download › Samsung Health.",
-	"Rewind reads it on this phone and keeps a summary of each year. Nothing is uploaded.",
+	"Rewind reads it right here on your phone. Nothing is uploaded.",
 ];
 
-type State =
-	| { kind: "idle" }
-	| { kind: "reading"; label: string }
-	| { kind: "failed"; message: string };
+type State = "idle" | "picking" | { failed: string };
 
-function leave() {
-	if (router.canGoBack()) {
-		router.back();
-
-		return;
-	}
-
+async function use(folder: Folder) {
+	await choose({ source: "samsung", folder });
 	router.replace("/gather");
 }
 
 export default function Samsung() {
 	const year = rewindYear();
-	const [current, setCurrent] = useState<Imported | null>(null);
-	const [state, setState] = useState<State>({ kind: "idle" });
-	const reading = state.kind === "reading";
+	const remembered = choice().folder;
+	const [state, setState] = useState<State>("idle");
 
-	useEffect(() => {
-		const look = () => {
-			imported().then(setCurrent);
-		};
-
-		look();
-
-		return onImport(look);
-	}, []);
-
-	async function choose() {
-		setState({ kind: "reading", label: "Opening the folder" });
+	async function pick() {
+		setState("picking");
 
 		try {
-			const picked = await pickExport();
+			const folder = await pickExport();
 
-			if (!picked) {
-				setState({ kind: "idle" });
+			if (!folder) {
+				setState("idle");
 
 				return;
 			}
 
-			const years = await readExport(picked.source, (label) =>
-				setState({ kind: "reading", label: `Reading ${label}` }),
-			);
-
-			await saveImport({ name: picked.name, at: Date.now(), years });
-			leave();
+			await use(folder);
 		} catch (error) {
 			setState({
-				kind: "failed",
-				message: error instanceof Error ? error.message : String(error),
+				failed: error instanceof Error ? error.message : String(error),
 			});
 		}
 	}
-
-	const first = current?.years[0]?.year;
-	const last = current?.years[current.years.length - 1]?.year;
 
 	return (
 		<Paper>
@@ -123,46 +88,34 @@ export default function Samsung() {
 						</Animated.View>
 					))}
 				</View>
-				{current ? (
-					<Animated.View entering={rise(0)} style={styles.current}>
-						<Text style={type.note}>
-							Added your export from {madeOn(current)}
-							{first && last
-								? `, with data from ${first === last ? first : `${first} to ${last}`}.`
-								: "."}
-						</Text>
-						<InkButton
-							label="Remove it"
-							variant="line"
-							disabled={reading}
-							onPress={removeImport}
-						/>
-					</Animated.View>
-				) : null}
 			</ScrollView>
 			<Animated.View entering={rise(800)} style={styles.foot}>
-				{state.kind !== "idle" ? (
-					<Text
-						style={[
-							type.note,
-							styles.status,
-							state.kind === "failed" && styles.failed,
-						]}
-					>
-						{state.kind === "reading"
-							? `${state.label}…`
-							: state.message}
+				{typeof state === "object" ? (
+					<Text style={[type.note, styles.failed]}>
+						{state.failed}
 					</Text>
 				) : null}
-				<InkButton
-					label={
-						current
-							? "Choose a newer export"
-							: "Choose the export folder"
-					}
-					busy={reading}
-					onPress={choose}
-				/>
+				{remembered ? (
+					<>
+						<InkButton
+							label={`Use the export from ${madeOn(remembered.name)}`}
+							disabled={state === "picking"}
+							onPress={() => use(remembered)}
+						/>
+						<InkButton
+							label="Choose another export"
+							variant="line"
+							busy={state === "picking"}
+							onPress={pick}
+						/>
+					</>
+				) : (
+					<InkButton
+						label="Choose the export folder"
+						busy={state === "picking"}
+						onPress={pick}
+					/>
+				)}
 			</Animated.View>
 		</Paper>
 	);
@@ -202,19 +155,13 @@ const styles = StyleSheet.create({
 		fontSize: 17,
 		lineHeight: 24,
 	},
-	current: {
-		marginTop: 32,
-		gap: 14,
-	},
 	foot: {
 		gap: 12,
 		paddingTop: 12,
 		paddingBottom: 28,
 	},
-	status: {
-		textAlign: "center",
-	},
 	failed: {
+		textAlign: "center",
 		color: ink.oxblood,
 	},
 });

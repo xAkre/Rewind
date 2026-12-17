@@ -1,5 +1,4 @@
 import type { RecordType } from "react-native-health-connect";
-import type { Raw } from "@/data/raw";
 import { ink } from "@/theme/ink";
 
 export type Chapter = {
@@ -60,20 +59,3 @@ export type ChapterId = (typeof chapters)[number]["id"];
 export const recordTypes = [
 	...new Set(chapters.flatMap((chapter) => chapter.records)),
 ] as RecordType[];
-
-export function chaptersIn(raw: Raw | null): ChapterId[] {
-	if (!raw) {
-		return [];
-	}
-
-	const has: Record<ChapterId, boolean> = {
-		steps: raw.steps.some((v) => v > 0),
-		sleep: raw.sleep.length > 0,
-		heart: raw.heart.average > 0 || raw.resting.some((v) => v > 0),
-		water: raw.litres.some((v) => v > 0),
-		workouts: raw.exercise.length > 0,
-		energy: raw.kcal.some((v) => v > 0),
-	};
-
-	return chapters.map((chapter) => chapter.id).filter((id) => has[id]);
-}
