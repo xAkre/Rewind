@@ -616,6 +616,44 @@ function energyOf(ctx: Context, raw: Raw, sessions: Session[]): Year["energy"] {
 	};
 }
 
+function spanOf(ctx: Context, raw: Raw): Year["span"] {
+	const has = Array<boolean>(ctx.days).fill(false);
+	const mark = (i: number) => {
+		if (i >= 0 && i < ctx.days) {
+			has[i] = true;
+		}
+	};
+
+	for (let i = 0; i < ctx.days; i++) {
+		if (
+			raw.steps[i] > 0 ||
+			raw.metres[i] > 0 ||
+			raw.litres[i] > 0 ||
+			raw.kcal[i] > 0
+		) {
+			mark(i);
+		}
+	}
+
+	for (const record of raw.sleep) {
+		mark(ctx.dayAt(record.end + record.offset));
+	}
+
+	for (const record of raw.exercise) {
+		mark(ctx.dayAt(record.start + record.offset));
+	}
+
+	const first = has.indexOf(true);
+
+	if (first < 0) {
+		return undefined;
+	}
+
+	const last = has.lastIndexOf(true);
+
+	return { first, last, from: ctx.label(first), to: ctx.label(last) };
+}
+
 export function yearFrom(raw: Raw): Year {
 	const ctx = context(raw.year);
 	const sessions = sessionsOf(ctx, raw);
@@ -634,6 +672,7 @@ export function yearFrom(raw: Raw): Year {
 		energy: energyOf(ctx, raw, sessions),
 		verdict: { type: "", traits: [], reason: "" },
 		records: recordsOf(ctx, sessions),
+		span: spanOf(ctx, raw),
 	};
 	const verdict = verdictFor(year);
 

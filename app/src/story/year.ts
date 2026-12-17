@@ -114,4 +114,5 @@ export type Year = {
 		reason: string;
 	};
 	records?: Records;
+	span?: { first: number; last: number; from: string; to: string };
 };
