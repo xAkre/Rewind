@@ -609,6 +609,7 @@ function energyOf(ctx: Context, raw: Raw, sessions: Session[]): Year["energy"] {
 		best: {
 			date: ctx.label(bi),
 			kcal: bi >= 0 ? Math.round(activeDaily[bi]) : 0,
+			total: bi >= 0 ? Math.round(daily[bi]) : 0,
 			...(workouts.length ? { workouts } : {}),
 		},
 		pizzas: Math.round(activeKcal / PIZZA),

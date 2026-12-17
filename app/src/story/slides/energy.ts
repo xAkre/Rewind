@@ -340,7 +340,8 @@ function model(data: Year) {
 	const rest = total
 		? Math.max(0, (EN.totalKcal - activeSum * 1000) / recordedDays)
 		: 0;
-	const kcal = Math.round(best.kcal + rest);
+	const kcal =
+		total && best.total ? best.total : Math.round(best.kcal + rest);
 	const typical = (activeSum * 1000) / recordedDays + rest;
 	const broken = typical < BREAK_AT * kcal;
 	const scale = broken ? typical / TYPICAL_H : kcal;

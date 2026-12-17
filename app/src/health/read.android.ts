@@ -371,6 +371,23 @@ function topDays(values: number[], count: number, lowest = false) {
 		.slice(0, count);
 }
 
+async function calorieDay(year: number, first: boolean) {
+	const result = await readRecords("TotalCaloriesBurned", {
+		timeRangeFilter: yearRange(year),
+		pageSize: 1,
+		ascendingOrder: first,
+	}).catch(() => null);
+	const record = result?.records[0];
+
+	if (!record) {
+		return null;
+	}
+
+	return first
+		? localDay(year, Date.parse(record.startTime))
+		: localDay(year, Date.parse(record.endTime) - 1);
+}
+
 async function caloriesOf(
 	year: number,
 	raw: Raw,
@@ -381,10 +398,35 @@ async function caloriesOf(
 		return;
 	}
 
+	const first = await calorieDay(year, true);
+	const last = await calorieDay(year, false);
+
+	if (first === null || last === null) {
+		return;
+	}
+
+	const from = dayStart(year, first);
+	const to = Math.min(yearEnd(year), dayStart(year, last + 1));
+
 	note("by month");
-	await perMonth(year, "TotalCaloriesBurned", (m, r) => {
-		raw.kcalMonths[m] = unit(r.ENERGY_TOTAL, "inKilocalories");
-	});
+
+	for (let m = 0; m < 12; m++) {
+		const start = Math.max(from, new Date(year, m, 1).getTime());
+		const end = Math.min(to, new Date(year, m + 1, 1).getTime());
+
+		if (start >= end) {
+			continue;
+		}
+
+		try {
+			const result = await aggregateRecord({
+				recordType: "TotalCaloriesBurned",
+				timeRangeFilter: between(start, end),
+			});
+
+			raw.kcalMonths[m] = unit(result.ENERGY_TOTAL, "inKilocalories");
+		} catch {}
+	}
 
 	if (!raw.kcalMonths.some((v) => v > 0)) {
 		return;
@@ -408,7 +450,9 @@ async function caloriesOf(
 		...topDays(whole, 3, true),
 	]);
 
-	for (const i of [...picks].sort((a, b) => a - b)) {
+	const inside = [...picks].filter((i) => i >= first && i <= last);
+
+	for (const i of inside.sort((a, b) => a - b)) {
 		note(dayName(year, i));
 
 		try {
