@@ -29,6 +29,7 @@ import {
 import { eraser, faded, fill, stroke } from "../paint";
 import { seeded } from "../random";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
+import { monthAt, spanOf } from "../span";
 import { makeFont, makeText, type Text, type TextStyle } from "../text";
 import type { Workout, Year } from "../year";
 
@@ -148,7 +149,15 @@ function model(data: Year) {
 	const win = lanes.findIndex((l) => l.minutes === max);
 	const top = lanes[win];
 	const daily = data.steps.daily ?? [];
+	const range = spanOf(data, "workouts");
 	const recorded = data.daysInMonth.map((n, m) => {
+		if (range) {
+			return m >= monthAt(data, range.first) &&
+				m <= monthAt(data, range.last)
+				? 1
+				: 0;
+		}
+
 		const days = daily.slice(data.monthStart[m], data.monthStart[m] + n);
 
 		return days.length ? days.filter((v) => v > 0).length / n : 1;
