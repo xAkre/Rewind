@@ -34,6 +34,7 @@ const HOUR = 3_600_000;
 const GOAL = 8000;
 const ACTIVE_STEPS = 5000;
 const STRIDE = 0.75;
+const WEEK = 7;
 const BATHTUB = 200;
 const PIZZA = 2270;
 const MARATHON = 2600;
@@ -311,16 +312,20 @@ function stepsOf(ctx: Context, raw: Raw, sessions: Session[]): Year["steps"] {
 	);
 	const withData = ctx.months.map((_, m) => m).filter((m) => rec[m] > 0);
 	const whole = withData.filter((m) => rec[m] >= ctx.daysInMonth[m] - 3);
-	const pool = whole.length ? whole : withData;
-	const monthlyAvg = pool.length
-		? Math.round(sum(pool.map((m) => monthly[m])) / pool.length)
+	const monthlyAvg = whole.length
+		? Math.round(sum(whole.map((m) => monthly[m])) / whole.length)
 		: 0;
+	const totals = byMonth(ctx, daily);
+	const rate = (m: number) => totals[m] / rec[m];
+	const weeks = withData.filter((m) => rec[m] >= WEEK);
+	const pool = weeks.length ? weeks : withData;
 	const pk = pool.length
-		? pool.reduce((a, m) => (monthly[m] > monthly[a] ? m : a))
+		? pool.reduce((a, m) => (rate(m) > rate(a) ? m : a))
 		: 0;
 	const qt = pool.length
-		? pool.reduce((a, m) => (monthly[m] < monthly[a] ? m : a))
+		? pool.reduce((a, m) => (rate(m) < rate(a) ? m : a))
 		: 0;
+	const usual = pool.length ? sum(pool.map(rate)) / pool.length : 0;
 	const fi = daily.findIndex((v) => v > 0);
 	const bi = highest(daily);
 	const today = todayOf(ctx);
@@ -348,9 +353,7 @@ function stepsOf(ctx: Context, raw: Raw, sessions: Session[]): Year["steps"] {
 			month: ctx.months[pk],
 			index: pk,
 			value: monthly[pk],
-			vsAverage: monthlyAvg
-				? Math.round((monthly[pk] / monthlyAvg - 1) * 100)
-				: 0,
+			vsAverage: usual ? Math.round((rate(pk) / usual - 1) * 100) : 0,
 		},
 		quietest: { month: ctx.months[qt], index: qt, value: monthly[qt] },
 		daily,
