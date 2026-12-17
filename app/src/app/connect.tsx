@@ -8,6 +8,7 @@ import { InkButton } from "@/components/InkButton";
 import { Message } from "@/components/Message";
 import { Paper } from "@/components/Paper";
 import { YearBoard } from "@/components/YearBoard";
+import { choice, choose } from "@/data/source";
 import { rewindYear } from "@/data/year";
 import { chapters } from "@/health/chapters";
 import { health } from "@/health/client";
@@ -18,6 +19,11 @@ import { type } from "@/theme/type";
 
 type State =
 	"checking" | "available" | "asking" | "update" | "unavailable" | "denied";
+
+async function readFromHealthConnect() {
+	await choose({ ...choice(), source: "health" });
+	router.replace("/gather");
+}
 
 export default function Connect() {
 	const year = rewindYear();
@@ -40,7 +46,7 @@ export default function Connect() {
 		const access = await health.currentAccess();
 
 		if (access.granted.length > 0) {
-			router.replace("/gather");
+			await readFromHealthConnect();
 
 			return;
 		}
@@ -66,7 +72,7 @@ export default function Connect() {
 			return;
 		}
 
-		router.replace("/gather");
+		await readFromHealthConnect();
 	}
 
 	return (

@@ -1,9 +1,8 @@
-import { health } from "@/health/client";
-import { samsung } from "@/samsung/client";
+import { sourceOf } from "@/sources";
 import type { Year } from "@/story/year";
 import { yearFrom } from "./derive";
 import type { Part } from "./raw";
-import { choice, type SourceId } from "./source";
+import { choice } from "./source";
 
 export type YearLoad = {
 	full: Promise<Year>;
@@ -17,10 +16,6 @@ export type Notes = Partial<Record<Part, string>>;
 type Load = YearLoad & { settled: boolean };
 
 const loads = new Map<string, Load>();
-
-export function readerOf(source: SourceId) {
-	return source === "samsung" ? samsung : health;
-}
 
 export function loadYear(year: number, fresh = false): YearLoad {
 	const source = choice().source;
@@ -39,7 +34,7 @@ export function loadYear(year: number, fresh = false): YearLoad {
 			fn();
 		}
 	};
-	const full = readerOf(source)
+	const full = sourceOf(source)
 		.read(year, {
 			done(part) {
 				done.push(part);

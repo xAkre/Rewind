@@ -3,36 +3,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { Brand } from "@/components/Brand";
 import { Paper } from "@/components/Paper";
-import { choice, choose } from "@/data/source";
 import { rewindYear } from "@/data/year";
+import { sources } from "@/sources";
 import { families } from "@/theme/fonts";
 import { ink, line } from "@/theme/ink";
 import { rise } from "@/theme/motion";
 import { type } from "@/theme/type";
-
-const options = [
-	{
-		id: "health",
-		name: "Health Connect",
-		detail: "Android’s shared health data. Works with most fitness apps, from the day each one started sharing.",
-	},
-	{
-		id: "samsung",
-		name: "Samsung Health",
-		detail: "Reads an export from Samsung Health, with your whole history.",
-	},
-] as const;
-
-async function pick(id: (typeof options)[number]["id"]) {
-	if (id === "samsung") {
-		router.push("/samsung");
-
-		return;
-	}
-
-	await choose({ ...choice(), source: "health" });
-	router.push("/connect");
-}
 
 export default function Source() {
 	const year = rewindYear();
@@ -56,13 +32,13 @@ export default function Source() {
 					<Text style={type.headlineItalic}>Rewind read from?</Text>
 				</Animated.Text>
 				<View style={styles.list}>
-					{options.map((option, index) => (
+					{sources.map((option, index) => (
 						<Animated.View
 							key={option.id}
 							entering={rise(360 + index * 90)}
 						>
 							<Pressable
-								onPress={() => pick(option.id)}
+								onPress={() => router.push(option.setup)}
 								style={({ pressed }) => [
 									styles.option,
 									pressed && styles.pressed,
