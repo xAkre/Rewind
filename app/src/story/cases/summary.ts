@@ -1,5 +1,5 @@
 import { seeded } from "../random";
-import { verdictType } from "../slides/summary";
+import { verdictFor } from "../slides/verdict";
 import type { Workout, Year } from "../year";
 import { label, sum } from "./shared";
 import type { Case } from "./types";
@@ -360,7 +360,7 @@ export const none = {
 };
 
 function judge(d: Year) {
-	d.verdict.type = verdictType(d);
+	d.verdict.type = verdictFor(d).type;
 }
 
 export const summaryCases: Case[] = [
