@@ -828,6 +828,7 @@ export function yearFrom(input: Raw): Year {
 			),
 		),
 		spans,
+		...(todayOf(ctx) >= 0 ? { today: todayOf(ctx) } : {}),
 	};
 	const verdict = verdictFor(year);
 

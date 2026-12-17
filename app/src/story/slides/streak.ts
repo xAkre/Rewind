@@ -162,7 +162,10 @@ function copyFor(data: Year) {
 		lastDay--;
 	}
 
-	const going = lastDay > 0 && s.toIndex >= lastDay;
+	const unfinished =
+		lastDay === data.today && daily[lastDay] < (s.goal || 8000);
+	const end = unfinished ? lastDay - 1 : lastDay;
+	const going = end > 0 && s.toIndex >= end;
 	let line = `${d1} ${month(m1)} to ${d2} ${month(m2)}.`;
 
 	if (going) {

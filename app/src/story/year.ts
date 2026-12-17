@@ -119,6 +119,7 @@ export type Year = {
 		reason: string;
 	};
 	records?: Records;
+	today?: number;
 	span?: Range;
 	spans?: Partial<Record<string, Range>>;
 };
