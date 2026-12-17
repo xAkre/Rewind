@@ -10,11 +10,12 @@ import { Paper } from "@/components/Paper";
 import { YearBoard } from "@/components/YearBoard";
 import type { Part } from "@/data/raw";
 import { rewindYear } from "@/data/year";
-import { type ChapterId, chapters } from "@/health/chapters";
+import { type ChapterId, chapters, chaptersIn } from "@/health/chapters";
 import { health } from "@/health/client";
 import type { Presence, Scan } from "@/health/types";
 import { useOnForeground } from "@/hooks/useOnForeground";
 import { useYearData } from "@/hooks/useYearData";
+import { type Imported, imported, madeOn, onImport } from "@/samsung/store";
 import { muted } from "@/theme/ink";
 import { rise } from "@/theme/motion";
 import { type } from "@/theme/type";
@@ -40,15 +41,25 @@ export default function Gather() {
 	const year = rewindYear();
 	const [scan, setScan] = useState<Scan | null>(null);
 	const [history, setHistory] = useState(true);
+	const [samsung, setSamsung] = useState<Imported | null>(null);
 
 	const look = useCallback(async () => {
-		const [result, access] = await Promise.all([
+		const [result, access, data] = await Promise.all([
 			health.scan(year),
 			health.currentAccess(),
+			imported(),
 		]);
+		const extra = chaptersIn(
+			data?.years.find((raw) => raw.year === year) ?? null,
+		);
+
+		for (const id of extra) {
+			result[id] = "found";
+		}
 
 		setScan(result);
 		setHistory(access.history);
+		setSamsung(data);
 	}, [year]);
 
 	useEffect(() => {
@@ -71,6 +82,17 @@ export default function Gather() {
 		? chapters.filter((chapter) => scan[chapter.id] === "found").length
 		: 0;
 	const load = useYearData(year, found > 0, true);
+	const { retry } = load;
+
+	useEffect(
+		() =>
+			onImport(() => {
+				look();
+				retry();
+			}),
+		[look, retry],
+	);
+
 	const isRead = (id: ChapterId) =>
 		parts[id].every((part) => load.done.includes(part));
 	const noteOf = (id: ChapterId) =>
@@ -95,17 +117,17 @@ export default function Gather() {
 					kicker={`Nothing found in ${year}`}
 					title="Nothing to"
 					accent="play back yet."
-					body="Health Connect has nothing from this year that Rewind can read. Check which apps write to it, or what you’ve shared."
+					body="Health Connect has nothing from this year that Rewind can read. Check which apps write to it, or what you’ve shared. On Samsung Health, you can import its export instead."
 					art={<YearBoard year={year} empty />}
 				>
 					<InkButton
-						label="Open Health Connect"
-						onPress={health.openSettings}
+						label="Import from Samsung Health"
+						onPress={() => router.push("/samsung")}
 					/>
 					<InkButton
-						label="Check again"
+						label="Open Health Connect"
 						variant="line"
-						onPress={look}
+						onPress={health.openSettings}
 					/>
 				</Message>
 			</Paper>
@@ -188,6 +210,24 @@ export default function Gather() {
 							label="Allow past data"
 							variant="line"
 							onPress={allowHistory}
+						/>
+					</Animated.View>
+				) : null}
+				{scan ? (
+					<Animated.View entering={rise(1000)} style={styles.history}>
+						<Text style={type.note}>
+							{samsung
+								? `Your Samsung Health export from ${madeOn(samsung)} is included.`
+								: "On Samsung Health? It only shares data with Health Connect from the day you linked them. Import its export to bring in the rest."}
+						</Text>
+						<InkButton
+							label={
+								samsung
+									? "Change the import"
+									: "Import from Samsung Health"
+							}
+							variant="line"
+							onPress={() => router.push("/samsung")}
 						/>
 					</Animated.View>
 				) : null}
