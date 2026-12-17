@@ -306,10 +306,10 @@ function stepsOf(ctx: Context, raw: Raw, sessions: Session[]): Year["steps"] {
 	const workoutDays = new Set(sessions.map((s) => s.day));
 	const active = (i: number) =>
 		daily[i] >= ACTIVE_STEPS || workoutDays.has(i);
-	const metres = sum(raw.metres);
-	const distanceKm = Math.round(
-		metres > 0 ? metres / 1000 : (total * STRIDE) / 1000,
+	const metres = daily.map((v, i) =>
+		Math.max(raw.metres[i] || 0, v * STRIDE),
 	);
+	const distanceKm = Math.round(sum(metres) / 1000);
 	const withData = ctx.months.map((_, m) => m).filter((m) => rec[m] > 0);
 	const whole = withData.filter((m) => rec[m] >= ctx.daysInMonth[m] - 3);
 	const monthlyAvg = whole.length
