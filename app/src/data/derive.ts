@@ -477,43 +477,41 @@ function sleepOf(ctx: Context, raw: Raw): Year["sleep"] {
 	const nightly = Array<number>(ctx.days).fill(0);
 	const main = new Map<
 		number,
-		{ hours: number; bed: number; wake: number; record: SleepRecord }
+		{ hours: number; bed: number; wake: number }
 	>();
+	const byDay = new Map<number, SleepRecord[]>();
+	const length = (r: SleepRecord) => (r.end - r.start) / HOUR - r.awake / 60;
 	let naps = 0;
 
 	for (const record of mergedSleep(raw.sleep)) {
-		const hours = (record.end - record.start) / HOUR - record.awake / 60;
 		const day = ctx.dayAt(record.end + record.offset);
 
-		if (hours <= 0 || day < 0 || day >= ctx.days) {
+		if (length(record) <= 0 || day < 0 || day >= ctx.days) {
 			continue;
 		}
 
-		const known = main.get(day);
-
-		if (known && hours <= known.hours) {
-			naps += hours;
-			continue;
-		}
-
-		naps += known?.hours ?? 0;
-		main.set(day, {
-			hours,
-			bed: hourOf(record.start + record.offset),
-			wake: hourOf(record.end + record.offset),
-			record,
-		});
+		byDay.set(day, [...(byDay.get(day) ?? []), record]);
 	}
 
-	for (const [day, night] of main) {
-		if (
-			night.hours >= NIGHT ||
-			(night.hours >= 1 && inSmallHours(night.record))
-		) {
-			nightly[day] = night.hours;
+	for (const [day, list] of byDay) {
+		const longest = list.reduce((a, r) => (length(r) > length(a) ? r : a));
+		const parts = list.filter((r) => r === longest || inSmallHours(r));
+		const hours = sum(parts.map(length));
+
+		naps += sum(list.filter((r) => !parts.includes(r)).map(length));
+
+		if (hours >= NIGHT || (hours >= 1 && parts.some(inSmallHours))) {
+			const first = parts.reduce((a, r) => (r.start < a.start ? r : a));
+			const last = parts.reduce((a, r) => (r.end > a.end ? r : a));
+
+			nightly[day] = hours;
+			main.set(day, {
+				hours,
+				bed: hourOf(first.start + first.offset),
+				wake: hourOf(last.end + last.offset),
+			});
 		} else {
-			naps += night.hours;
-			main.delete(day);
+			naps += hours;
 		}
 	}
 
