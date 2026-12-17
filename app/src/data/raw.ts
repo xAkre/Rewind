@@ -8,6 +8,7 @@ export type Days = { first: number; last: number };
 
 export type SleepRecord = Span & {
 	awake: number;
+	staged: boolean;
 };
 
 export type ExerciseRecord = Span & {
