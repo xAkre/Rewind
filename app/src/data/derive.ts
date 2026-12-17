@@ -19,7 +19,14 @@ import {
 	sum,
 	topPercent,
 } from "./figures";
-import { type Days, daysIn, type Raw, type SleepRecord } from "./raw";
+import {
+	type Days,
+	daysIn,
+	type ExerciseRecord,
+	type Raw,
+	type SleepRecord,
+	type Span,
+} from "./raw";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -144,6 +151,62 @@ function span(minutes: number) {
 	const m = Math.round(minutes);
 
 	return m < 60 ? `${m}m` : hm(m / 60);
+}
+
+const SAME = 0.5;
+
+function overlap(a: Span, b: Span) {
+	return Math.min(a.end, b.end) - Math.max(a.start, b.start);
+}
+
+function twins(a: Span, b: Span) {
+	return overlap(a, b) > SAME * Math.min(a.end - a.start, b.end - b.start);
+}
+
+function fuller(a: ExerciseRecord, b: ExerciseRecord) {
+	if (a.km > 0 !== b.km > 0) {
+		return a.km > 0;
+	}
+
+	return a.end - a.start >= b.end - b.start;
+}
+
+function distinctWorkouts(records: ExerciseRecord[]) {
+	const kept: ExerciseRecord[] = [];
+
+	for (const record of [...records].sort((a, b) => a.start - b.start)) {
+		let twin = -1;
+
+		for (let i = kept.length - 1; i >= 0; i--) {
+			if (kept[i].start < record.start - DAY) {
+				break;
+			}
+
+			if (twins(kept[i], record)) {
+				twin = i;
+				break;
+			}
+		}
+
+		if (twin < 0) {
+			kept.push(record);
+			continue;
+		}
+
+		const other = kept[twin];
+		const [keep, drop] = fuller(record, other)
+			? [record, other]
+			: [other, record];
+
+		kept[twin] = {
+			...keep,
+			type: keep.type || drop.type,
+			km: keep.km || drop.km,
+			kcal: keep.kcal || drop.kcal,
+		};
+	}
+
+	return kept;
 }
 
 function sessionsOf(ctx: Context, raw: Raw): Session[] {
@@ -667,7 +730,8 @@ function spansOf(ctx: Context, raw: Raw): NonNullable<Year["spans"]> {
 	};
 }
 
-export function yearFrom(raw: Raw): Year {
+export function yearFrom(input: Raw): Year {
+	const raw = { ...input, exercise: distinctWorkouts(input.exercise) };
 	const ctx = context(raw.year);
 	const sessions = sessionsOf(ctx, raw);
 	const steps = stepsOf(ctx, raw, sessions);
