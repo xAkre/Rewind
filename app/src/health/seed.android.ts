@@ -81,12 +81,15 @@ const TYPES: RecordType[] = [
 	"Steps",
 	"Distance",
 	"ActiveCaloriesBurned",
+	"TotalCaloriesBurned",
 	"SleepSession",
 	"ExerciseSession",
 	"Hydration",
 	"RestingHeartRate",
 	"HeartRate",
 ];
+
+const RESTING_HOUR = 1650 / 24;
 
 const ACTIVE_HOURS = [
 	0, 0, 0, 0, 0, 0, 0, 0.6, 1.4, 0.8, 0.6, 0.7, 1.3, 1, 0.6, 0.7, 0.9, 1.4,
@@ -201,6 +204,16 @@ function addMovement(day: Day, d: number, rand: () => number) {
 				energy: { value: Math.round(kcal), unit: "kilocalories" },
 			});
 		}
+
+		day.records.push({
+			recordType: "TotalCaloriesBurned",
+			startTime: iso(from),
+			endTime: iso(to),
+			energy: {
+				value: Math.round(RESTING_HOUR + kcal),
+				unit: "kilocalories",
+			},
+		});
 	}
 
 	for (const w of day.workouts) {
@@ -326,6 +339,7 @@ function addHeart(day: Day, d: number, days: number, rand: () => number) {
 export async function seedYear(
 	year: number,
 	progress: (day: number, days: number) => void,
+	last = Number.POSITIVE_INFINITY,
 ) {
 	await initialize();
 	await requestPermission(
@@ -366,7 +380,9 @@ export async function seedYear(
 		}
 	};
 
-	for (let d = 0; d < days; d++) {
+	const from = Math.max(0, days - last);
+
+	for (let d = from; d < days; d++) {
 		const day = planDay(year, d, rand);
 
 		addMovement(day, d, rand);
@@ -379,7 +395,7 @@ export async function seedYear(
 		}
 
 		await flush(false);
-		progress(d + 1, days);
+		progress(d + 1 - from, days - from);
 	}
 
 	await flush(true);

@@ -14,13 +14,15 @@ export default function Seed() {
 		`Writes a made-up ${year} into Health Connect, replacing any earlier seed. For the emulator only.`,
 	);
 
-	async function start() {
+	async function start(last?: number) {
 		setBusy(true);
 		setNote("Clearing the earlier seed.");
 
 		try {
-			await seedYear(year, (day, days) =>
-				setNote(`Written ${day} of ${days} days.`),
+			await seedYear(
+				year,
+				(day, days) => setNote(`Written ${day} of ${days} days.`),
+				last,
 			);
 			loadYear(year, true);
 			setNote("Done. Open the story to read it back.");
@@ -43,7 +45,17 @@ export default function Seed() {
 				accent="Health Connect."
 				body={note}
 			>
-				<InkButton label="Seed a year" busy={busy} onPress={start} />
+				<InkButton
+					label="Seed a year"
+					busy={busy}
+					onPress={() => start()}
+				/>
+				<InkButton
+					label="Seed the last week"
+					variant="line"
+					disabled={busy}
+					onPress={() => start(7)}
+				/>
 				<InkButton
 					label="Open the story"
 					variant="line"
