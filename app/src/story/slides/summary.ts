@@ -33,6 +33,7 @@ import { type BuildContext, defineSlide, page, safe } from "../slide";
 import { makeFont, makeText, type Text } from "../text";
 import { type Digits, drawNumber, makeDigits, numberWidth } from "../words";
 import type { Year } from "../year";
+import { verdictFor } from "./verdict";
 
 const X = 195;
 const Y0 = 154;
@@ -60,7 +61,6 @@ const HEAD = { top: safe.top + 22, size: 26, lift: 312, scale: 2.6 };
 const HEAD_MID = HEAD.top + (1.2 * HEAD.size) / 2;
 const CAPTION = { top: safe.top + 594, gap: 6, fig: 13 };
 const VERDICT = 32;
-const ACTIVE_STEPS = 5000;
 const HEART =
 	"M0 4.2C-6 -.4 -6.2 -6 -2.9 -6.2C-1.3 -6.3 -.3 -5.2 0 -4C.3 -5.2 1.3 -6.3 2.9 -6.2C6.2 -6 6 -.4 0 4.2Z";
 
@@ -720,128 +720,6 @@ function callouts(d: Year): Callout[] {
 	});
 }
 
-function weekdays(data: Year) {
-	const daily = data.steps.daily;
-	const first = (new Date(data.year, 0, 1).getDay() + 6) % 7;
-	const total = Array(7).fill(0);
-	const n = Array(7).fill(0);
-
-	daily.forEach((v, i) => {
-		if (v > 0) {
-			total[(first + i) % 7] += v;
-			n[(first + i) % 7]++;
-		}
-	});
-
-	return n.some((c) => c < 4) ? null : total.map((t, w) => t / n[w]);
-}
-
-export function verdictType(data: Year) {
-	const s = data.steps;
-	const dim = data.daysInMonth;
-	const daily = s.daily;
-	const per = (f: (i: number) => boolean) =>
-		dim.map((n, m) => {
-			let c = 0;
-
-			for (let i = data.monthStart[m]; i < data.monthStart[m] + n; i++) {
-				if (f(i)) {
-					c++;
-				}
-			}
-
-			return c;
-		});
-	const rec = per((i) => daily[i] > 0);
-	const active = per((i) => daily[i] >= ACTIVE_STEPS);
-	const recorded = sum(rec);
-	const perDay = s.monthly.map((k, m) => (rec[m] ? (k * 1000) / rec[m] : 0));
-	const dailyAvg = s.dailyAvg || (recorded ? s.total / recorded : 0);
-	const withData = rec.map((_, m) => m).filter((m) => rec[m] > 0);
-	const whole = withData.filter((m) => rec[m] >= dim[m] - 3);
-	const pool = whole.length ? whole : withData;
-	const peak = withData
-		.filter((m) => rec[m] >= 7)
-		.reduce((a, m) => (a < 0 || perDay[m] > perDay[a] ? m : a), -1);
-	const span = (a: number, b: number) => {
-		const days = sum(rec.slice(a, b));
-
-		return days >= 28 ? (sum(s.monthly.slice(a, b)) * 1000) / days : 0;
-	};
-	const week = weekdays(data);
-	const weekend = week ? (week[5] + week[6]) / 2 : 0;
-	const weekday = week ? sum(week.slice(0, 5)) / 5 : 0;
-	const pooled = pool.map((m) => active[m]);
-	const kinds = data.workouts.top
-		.filter((k) => k.sessions > 0)
-		.sort((a, b) => b.sessions - a.sessions);
-	const sessions =
-		data.workouts.sessions || sum(kinds.map((k) => k.sessions));
-	const hasSteps = recorded > 0;
-	const activeDays = sum(active);
-	const meanActive = sum(pooled) / (pooled.length || 1);
-	const minActive = pooled.length ? Math.min(...pooled) : 0;
-	const first4 = span(0, 4);
-	const last4 = span(8, 12);
-
-	if (
-		hasSteps &&
-		first4 > 0 &&
-		last4 > 0 &&
-		last4 >= 1.4 * first4 &&
-		last4 - first4 >= 1500
-	) {
-		return "The Strong Finisher";
-	}
-
-	if (
-		hasSteps &&
-		week &&
-		weekend >= 1.5 * weekday &&
-		weekend - weekday >= 2000
-	) {
-		return "The Weekend Warrior";
-	}
-
-	if (
-		hasSteps &&
-		peak >= 0 &&
-		pool.length >= 6 &&
-		perDay[peak] >= 1.6 * dailyAvg
-	) {
-		return "The Peak Chaser";
-	}
-
-	if (
-		sessions >= 52 &&
-		kinds.length >= 4 &&
-		kinds.filter((k) => k.sessions >= 0.1 * sessions).length >= 4 &&
-		kinds[0].sessions <= 1.5 * kinds[1].sessions
-	) {
-		return "The All-Rounder";
-	}
-
-	if (
-		hasSteps &&
-		pool.length >= 3 &&
-		activeDays >= 0.49 * recorded &&
-		(minActive >= 0.7 * meanActive ||
-			(activeDays >= 0.8 * recorded && minActive >= 10))
-	) {
-		return "The Steady Striver";
-	}
-
-	if (
-		hasSteps
-			? dailyAvg < 6000 || activeDays < 0.49 * recorded || pool.length < 3
-			: sessions < 52
-	) {
-		return "The Gentle Wanderer";
-	}
-
-	return "The Free Spirit";
-}
-
 const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -1269,7 +1147,7 @@ function makeScene({ data, fonts, theme, density }: BuildContext) {
 		height: 1.3,
 		color: theme.muted,
 	}).w;
-	const type = verdictType(data);
+	const type = verdictFor(data).type;
 	const vStyle = (size: number, text: string) =>
 		makeText(fonts, text, {
 			face: "display",
