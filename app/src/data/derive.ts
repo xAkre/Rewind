@@ -156,6 +156,7 @@ function span(minutes: number) {
 }
 
 const SAME = 0.5;
+const FRAGMENT = 15 * 60_000;
 const COVERED = 0.8;
 
 function overlap(a: Span, b: Span) {
@@ -167,11 +168,17 @@ function twins(a: Span, b: Span) {
 }
 
 function fuller(a: ExerciseRecord, b: ExerciseRecord) {
+	const la = a.end - a.start;
+	const lb = b.end - b.start;
+
 	if (a.km > 0 !== b.km > 0) {
-		return a.km > 0;
+		const [km, other] = a.km > 0 ? [la, lb] : [lb, la];
+		const fragment = km < FRAGMENT && km < SAME * other;
+
+		return a.km > 0 !== fragment;
 	}
 
-	return a.end - a.start >= b.end - b.start;
+	return la >= lb;
 }
 
 function distinctWorkouts(records: ExerciseRecord[]) {
