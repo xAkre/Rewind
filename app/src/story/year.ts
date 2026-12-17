@@ -102,6 +102,7 @@ export type Year = {
 		best: {
 			date: string;
 			kcal: number;
+			total?: number;
 			why?: string;
 			workouts?: DayWorkout[];
 		};
