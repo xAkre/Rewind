@@ -3,7 +3,9 @@ export type Sample = { time: number; bpm: number };
 export type Hour = { start: number; average: number; max: number; min: number };
 
 export const NEAR = 20 * 60_000;
+export const HOUR = 3_600_000;
 const AGREE = 12;
+const CHECKS = 8;
 
 export function timeAverage(hours: Hour[]) {
 	if (!hours.length) {
@@ -65,4 +67,36 @@ export function trusted(
 	}
 
 	return null;
+}
+
+export async function bestOf(
+	hours: Hour[],
+	highest: boolean,
+	near: (hour: Hour) => Promise<Sample[]>,
+) {
+	const value = (hour: Hour) => (highest ? hour.max : hour.min);
+	const beats = (a: number, b: number) => (highest ? a > b : a < b);
+	const order = [...hours].sort((a, b) =>
+		highest ? b.max - a.max : a.min - b.min,
+	);
+	let best: Sample | null = null;
+
+	for (const hour of order.slice(0, CHECKS)) {
+		if (best && !beats(value(hour), best.bpm)) {
+			break;
+		}
+
+		const samples = await near(hour).catch(() => []);
+		const found = trusted(samples, hour.start, hour.start + HOUR, highest);
+
+		if (found && (!best || beats(found.bpm, best.bpm))) {
+			best = found;
+		}
+	}
+
+	if (best || !order.length) {
+		return best;
+	}
+
+	return { time: order[0].start, bpm: value(order[0]) };
 }
