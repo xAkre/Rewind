@@ -404,11 +404,17 @@ async function caloriesOf(
 	}
 
 	const first = await calorieDay(year, true);
-	const last = await calorieDay(year, false);
+	const latest = await calorieDay(year, false);
 
-	if (first === null || last === null) {
+	if (first === null || latest === null) {
 		return;
 	}
+
+	const today =
+		Date.now() < new Date(year + 1, 0, 1).getTime()
+			? daysSoFar(year) - 1
+			: -1;
+	const last = latest === today && latest > first ? latest - 1 : latest;
 
 	const from = dayStart(year, first);
 	const to = Math.min(yearEnd(year), dayStart(year, last + 1));
@@ -450,16 +456,20 @@ async function caloriesOf(
 		}
 	}
 
+	const inside = (values: number[]) =>
+		values.map((v, i) => (i >= first && i <= last ? v : 0));
 	const whole = raw.steps.slice(0, days - 1);
 	const picks = new Set([
-		...topDays(raw.steps, 3),
-		...topDays(moving, 3),
-		...topDays(whole, 3, true),
+		...topDays(inside(raw.steps), 3),
+		...topDays(inside(moving), 3),
+		...topDays(inside(whole), 3, true),
 	]);
 
-	const inside = [...picks].filter((i) => i >= first && i <= last);
+	if (!picks.size) {
+		picks.add(Math.floor((first + last) / 2));
+	}
 
-	for (const i of inside.sort((a, b) => a - b)) {
+	for (const i of [...picks].sort((a, b) => a - b)) {
 		note(dayName(year, i));
 
 		try {

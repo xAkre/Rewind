@@ -27,6 +27,7 @@ import {
 import { eraser, faded, fill, stroke } from "../paint";
 import { seeded } from "../random";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
+import { dateOf, LATE, sinceOf, spanOf } from "../span";
 import { makeFont, makeText, type Text } from "../text";
 import { drawNumber, makeDigits, makeLine, numberWidth } from "../words";
 import type { Year } from "../year";
@@ -295,9 +296,9 @@ function model(data: Year) {
 	const days = daysInMonth.reduce((a, b) => a + b, 0);
 	const daily = data.steps?.daily;
 	const known = Array.isArray(daily) && daily.some((v) => v > 0);
-	const recorded = Array.from(
-		{ length: days },
-		(_, i) => !known || daily[i] > 0,
+	const range = spanOf(data, "energy");
+	const recorded = Array.from({ length: days }, (_, i) =>
+		range ? i >= range.first && i <= range.last : !known || daily[i] > 0,
 	);
 	let first = 0;
 	let last = days - 1;
@@ -315,16 +316,11 @@ function model(data: Year) {
 	const n = narrow ? last - first + 1 : days;
 	const pitch = W / n;
 	const xOf = (i: number) => (i - x0 + 0.5) * pitch;
-	const label = (i: number) => {
-		let m = monthStart.length - 1;
-
-		while (m > 0 && monthStart[m] > i) {
-			m--;
-		}
-
-		return `${i - monthStart[m] + 1} ${months[m]}`;
-	};
-	const since = first > 14 ? label(first) : "";
+	const since = range
+		? sinceOf(data, "energy")
+		: first >= LATE
+			? dateOf(data, first)
+			: "";
 
 	const [dayStr, monStr] = best.date.split(" ");
 	const day = Number(dayStr);
