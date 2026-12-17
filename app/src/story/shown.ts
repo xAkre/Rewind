@@ -79,3 +79,7 @@ function workouts(data: Year) {
 export const skips = { steps, heart, sleep, water, workouts };
 
 export type Told = keyof typeof skips;
+
+export function shownIn(data: Year) {
+	return (id: Told) => !skips[id](data);
+}

@@ -8,6 +8,7 @@ import { hm, sum } from "@/data/figures";
 import { ink, tint } from "@/theme/ink";
 import { fmt } from "../motion";
 import { fill } from "../paint";
+import { shownIn, type Told } from "../shown";
 import { type BuildContext, defineSlide, page } from "../slide";
 import { verdictFor } from "../slides/verdict";
 import { makeText, type Text, type TextStyle } from "../text";
@@ -298,8 +299,20 @@ function energy(d: Year): Draft {
 }
 
 export function chapters(d: Year): Chapter[] {
-	return [steps, heart, sleep, water, habit, workouts, energy]
-		.map((chapter) => chapter(d))
+	const shown = shownIn(d);
+	const list: [(d: Year) => Draft, Told | null][] = [
+		[steps, "steps"],
+		[heart, "heart"],
+		[sleep, "sleep"],
+		[water, "water"],
+		[habit, null],
+		[workouts, "workouts"],
+		[energy, null],
+	];
+
+	return list
+		.filter(([, id]) => !id || shown(id))
+		.map(([chapter]) => chapter(d))
 		.filter((c) => c !== null)
 		.map((c) => ({
 			ink: c.ink,
