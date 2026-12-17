@@ -25,6 +25,7 @@ import {
 import { eraser, faded, fill, stroke } from "../paint";
 import { drawReveal, makeReveal } from "../reveal";
 import { type BuildContext, defineSlide, page, safe, type Tap } from "../slide";
+import { sinceOf } from "../span";
 import { makeText } from "../text";
 import {
 	drawLine,
@@ -40,6 +41,7 @@ const PX = safe.x;
 const PY = safe.top;
 const SAFE_W = safe.w;
 const STUDY_MEAN = 4961;
+const RANK_DAYS = 14;
 const FINE = [
 	[0.01, 23040],
 	[0.05, 19930],
@@ -136,7 +138,12 @@ function rankOf(s: Year["steps"]) {
 		tier = fine ? fine[0] : 1;
 	}
 
-	return { tier, ranked: s.dailyAvg >= STUDY_MEAN && tier < 50 };
+	const days = s.daily ? s.daily.filter((v) => v > 0).length : RANK_DAYS;
+
+	return {
+		tier,
+		ranked: s.dailyAvg >= STUDY_MEAN && tier < 50 && days >= RANK_DAYS,
+	};
 }
 
 type Column = {
@@ -495,6 +502,8 @@ type Scene = ReturnType<typeof build>;
 
 function build({ data, fonts, theme, density }: BuildContext) {
 	const s = data.steps;
+	const since = sinceOf(data, "steps");
+	const only = s.daily?.filter((v) => v > 0).length === 1;
 	const { tier, ranked } = rankOf(s);
 	const share = tier / 100;
 	const xYou = quantile(1 - share);
@@ -585,7 +594,13 @@ function build({ data, fonts, theme, density }: BuildContext) {
 	const l1 = makeLine(fonts, [{ text: "It started with", style: lead }]);
 	const l2 = makeLine(fonts, [
 		{
-			text: rises ? "Your biggest day:" : "Never beaten all year:",
+			text: rises
+				? "Your biggest day:"
+				: only
+					? "Your only day on record:"
+					: since
+						? "Never beaten after that:"
+						: "Never beaten all year:",
 			style: lead,
 		},
 	]);
@@ -593,7 +608,9 @@ function build({ data, fonts, theme, density }: BuildContext) {
 		step: makeText(fonts, "step", lead),
 		s: makeText(fonts, "s", lead),
 		stop: makeText(fonts, ".", lead),
-		year: makeLine(fonts, [{ text: "this year", style: lead }]),
+		year: makeLine(fonts, [
+			{ text: since ? `since ${since}` : "this year", style: lead },
+		]),
 		space:
 			makeText(fonts, "x x", lead).w - 2 * makeText(fonts, "x", lead).w,
 	};
@@ -608,19 +625,21 @@ function build({ data, fonts, theme, density }: BuildContext) {
 	const [from, to] = (s.distanceLike || " to ").split(" to ");
 	const fromLine = makeLine(
 		fonts,
-		[{ text: `That's ${from}`, style: walkType }],
+		s.distanceLike ? [{ text: `That's ${from}`, style: walkType }] : [],
 		SAFE_W,
 	);
 	const toLine = makeLine(
 		fonts,
-		[
-			{ text: `to ${to},`, style: walkType },
-			{
-				text: "on foot.",
-				style: { ...walkType, italic: true, weight: 300 },
-				whole: true,
-			},
-		],
+		s.distanceLike
+			? [
+					{ text: `to ${to},`, style: walkType },
+					{
+						text: "on foot.",
+						style: { ...walkType, italic: true, weight: 300 },
+						whole: true,
+					},
+				]
+			: [],
 		SAFE_W,
 	);
 	const kmDigits = makeDigits(fonts, {

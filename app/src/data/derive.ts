@@ -1,4 +1,5 @@
 import { verdictFor } from "@/story/slides/verdict";
+import { LATE } from "@/story/span";
 import type {
 	Best,
 	DayWorkout,
@@ -209,6 +210,13 @@ function distinctWorkouts(records: ExerciseRecord[]) {
 	return kept;
 }
 
+function todayOf(ctx: Context) {
+	const now = Date.now();
+	const i = ctx.dayAt(now - new Date(now).getTimezoneOffset() * 60_000);
+
+	return i >= 0 && i < ctx.days ? i : -1;
+}
+
 function sessionsOf(ctx: Context, raw: Raw): Session[] {
 	const sessions: Session[] = [];
 
@@ -315,7 +323,15 @@ function stepsOf(ctx: Context, raw: Raw, sessions: Session[]): Year["steps"] {
 		: 0;
 	const fi = daily.findIndex((v) => v > 0);
 	const bi = highest(daily);
-	const dailyAvg = recorded ? Math.round(total / recorded) : 0;
+	const today = todayOf(ctx);
+	const full = daily.filter(
+		(v, i) => v > 0 && i !== today && !(i === fi && fi >= LATE),
+	);
+	const dailyAvg = full.length
+		? Math.round(sum(full) / full.length)
+		: recorded
+			? Math.round(total / recorded)
+			: 0;
 
 	return {
 		total,
