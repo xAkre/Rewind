@@ -9,11 +9,12 @@ import {
 } from "react-native-health-connect";
 import { exerciseOf as kindOf } from "@/data/exercise";
 import {
+	bestOf,
+	HOUR,
 	type Hour,
 	NEAR,
 	type Sample,
 	timeAverage,
-	trusted,
 } from "@/data/heart";
 import {
 	daysIn,
@@ -280,9 +281,6 @@ function dayName(year: number, i: number) {
 	return `${date.getDate()} ${months[date.getMonth()]}`;
 }
 
-const HOUR = 3_600_000;
-const CHECKS = 8;
-
 async function hourly(start: number, end: number) {
 	try {
 		const result = await aggregateGroupByDuration({
@@ -309,40 +307,6 @@ async function samplesNear(start: number): Promise<Sample[]> {
 			bpm: sample.beatsPerMinute,
 		})),
 	);
-}
-
-async function bestOf(
-	year: number,
-	hours: Hour[],
-	highest: boolean,
-	note: Note,
-) {
-	const value = (hour: Hour) => (highest ? hour.max : hour.min);
-	const beats = (a: number, b: number) => (highest ? a > b : a < b);
-	const order = [...hours].sort((a, b) =>
-		highest ? b.max - a.max : a.min - b.min,
-	);
-	let best: Sample | null = null;
-
-	for (const hour of order.slice(0, CHECKS)) {
-		if (best && !beats(value(hour), best.bpm)) {
-			break;
-		}
-
-		note(dayName(year, localDay(year, hour.start)));
-		const samples = await samplesNear(hour.start).catch(() => []);
-		const found = trusted(samples, hour.start, hour.start + HOUR, highest);
-
-		if (found && (!best || beats(found.bpm, best.bpm))) {
-			best = found;
-		}
-	}
-
-	if (best || !order.length) {
-		return best;
-	}
-
-	return { time: order[0].start, bpm: value(order[0]) };
 }
 
 async function heartOf(year: number, heart: Raw["heart"], note: Note) {
@@ -376,12 +340,13 @@ async function heartOf(year: number, heart: Raw["heart"], note: Note) {
 	}
 
 	heart.average = timeAverage(hours);
-	const peak = await bestOf(year, hours, true, (label) =>
-		note(`peak ${label}`),
-	);
-	const low = await bestOf(year, hours, false, (label) =>
-		note(`low ${label}`),
-	);
+	const near = (label: string) => (hour: Hour) => {
+		note(`${label} ${dayName(year, localDay(year, hour.start))}`);
+
+		return samplesNear(hour.start);
+	};
+	const peak = await bestOf(hours, true, near("peak"));
+	const low = await bestOf(hours, false, near("low"));
 
 	if (peak) {
 		heart.max = peak.bpm;
