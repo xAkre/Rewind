@@ -156,6 +156,7 @@ function span(minutes: number) {
 }
 
 const SAME = 0.5;
+const COVERED = 0.8;
 
 function overlap(a: Span, b: Span) {
 	return Math.min(a.end, b.end) - Math.max(a.start, b.start);
@@ -428,9 +429,26 @@ function mergedSleep(records: SleepRecord[]) {
 		}
 
 		if (twins(last, record)) {
-			if (richer(record, last)) {
-				merged[merged.length - 1] = { ...record };
-			}
+			const [rich, poor] = richer(record, last)
+				? [record, last]
+				: [last, record];
+			const shared = overlap(rich, poor);
+			const length = poor.end - poor.start;
+
+			merged[merged.length - 1] =
+				shared >= COVERED * length ||
+				rich.end - rich.start >= NIGHT * HOUR
+					? { ...rich }
+					: {
+							...rich,
+							start: Math.min(rich.start, poor.start),
+							end: Math.max(rich.end, poor.end),
+							awake:
+								rich.awake +
+								(length > 0
+									? (poor.awake * (length - shared)) / length
+									: 0),
+						};
 
 			continue;
 		}
