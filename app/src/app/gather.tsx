@@ -225,11 +225,18 @@ export default function Gather() {
 					</Animated.View>
 				) : null}
 				{scan && !history ? (
-					<Animated.View entering={rise(900)} style={styles.history}>
-						<Text style={type.note}>
-							Rewind can only see your last 30 days. Allow past
-							data to see the whole year.
-						</Text>
+					<Animated.Text
+						entering={rise(900)}
+						style={[type.note, styles.history]}
+					>
+						Rewind can only see your last 30 days. Allow past data
+						to see the whole year.
+					</Animated.Text>
+				) : null}
+			</ScrollView>
+			<Animated.View entering={rise(1000)} style={styles.foot}>
+				{scan && !history ? (
+					<Animated.View entering={rise(900)}>
 						<InkButton
 							label="Allow past data"
 							variant="line"
@@ -237,8 +244,6 @@ export default function Gather() {
 						/>
 					</Animated.View>
 				) : null}
-			</ScrollView>
-			<Animated.View entering={rise(1000)} style={styles.foot}>
 				{load.error ? (
 					<InkButton label="Try again" onPress={load.retry} />
 				) : (
@@ -279,6 +284,7 @@ const styles = StyleSheet.create({
 		lineHeight: 24,
 	},
 	foot: {
+		gap: 12,
 		paddingTop: 12,
 		paddingBottom: 28,
 	},
