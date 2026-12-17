@@ -223,6 +223,8 @@ function model(data: Year) {
 	} else if (single) {
 		name = `${top.name},`;
 		tail = "every time.";
+	} else if (second >= max) {
+		tail = "tied for first.";
 	} else if (ledAll) {
 		tail = "led from the start.";
 	} else if (second >= 0.95 * max) {
