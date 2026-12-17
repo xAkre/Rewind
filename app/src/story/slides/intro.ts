@@ -39,6 +39,7 @@ const PITCH = 9.9;
 const LABEL_W = 34;
 const GRID_TOP = 170;
 const EARLY = 7;
+const FLAT = 0.25;
 const NEVER = 1e9;
 
 const PRINT = { start: 0.45, dur: 1.9, grow: 0.36 };
@@ -231,10 +232,10 @@ function build(ctx: BuildContext): Scene {
 		level = (i) =>
 			daily[i] > 0 ? clamp((daily[i] - lo) / (hi - lo)) : null;
 	} else {
-		const r2 = seeded(7);
-		const flat = Array.from({ length: days }, () => 0.15 + 0.25 * r2());
+		const covered = data.span;
 
-		level = (i) => flat[i];
+		level = (i) =>
+			!covered || (i >= covered.first && i <= covered.last) ? FLAT : null;
 	}
 
 	let first = 0;
@@ -391,11 +392,13 @@ function build(ctx: BuildContext): Scene {
 		},
 	];
 
+	const start = data.span?.first ?? first;
+	const sm = monthOf(monthStart, start);
 	const line = makeText(
 		fonts,
-		first < EARLY
+		start < EARLY
 			? "Let’s start at the beginning."
-			: `Let’s start on day one: ${fdom}\u00a0${months[fm]}.`,
+			: `Let’s start on day one: ${start - monthStart[sm] + 1}\u00a0${months[sm]}.`,
 		{ face: "text", size: 20, height: 1.35, color: theme.muted },
 	);
 
