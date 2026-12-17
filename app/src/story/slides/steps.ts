@@ -24,6 +24,7 @@ import {
 } from "../motion";
 import { eraser, faded, fill, stroke } from "../paint";
 import { drawReveal, makeReveal } from "../reveal";
+import { skips } from "../shown";
 import { type BuildContext, defineSlide, page, safe, type Tap } from "../slide";
 import { sinceOf } from "../span";
 import { makeText } from "../text";
@@ -1452,10 +1453,7 @@ export const steps = defineSlide<Scene>({
 	ink: ink.sepia,
 	theme: "inverted",
 	dur: (data) => (rankOf(data.steps).ranked ? DUR : T.to + 3.3),
-	skip: (data) =>
-		data.steps.total > 0 || data.steps.daily.some((v) => v > 0)
-			? false
-			: "No steps recorded this year.",
+	skip: skips.steps,
 	build,
 	taps: (s) => {
 		const list: Tap[] = [

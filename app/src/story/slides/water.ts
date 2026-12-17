@@ -14,6 +14,7 @@ import {
 	StrokeJoin,
 	TileMode,
 } from "@shopify/react-native-skia";
+import { wholeLitres } from "@/data/figures";
 import { ink } from "@/theme/ink";
 import {
 	bezier,
@@ -28,9 +29,9 @@ import {
 } from "../motion";
 import { eraser, faded, fill, stroke } from "../paint";
 import { seeded } from "../random";
+import { skips } from "../shown";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
 import { makeText, type Text, type TextStyle } from "../text";
-import type { Year } from "../year";
 
 const PX = safe.x;
 const PY = safe.top;
@@ -72,7 +73,6 @@ const FRACTIONS: [number, string][] = [
 	[1, "a whole"],
 ];
 const NOTE = "and a bit";
-const MIN_LITRES = 15;
 
 const BASIN = "M5 22 C5 44 15 54 32 54 L68 54 C85 54 95 44 95 22";
 const RIM = "M1 22 H99";
@@ -119,9 +119,6 @@ type Story = {
 	lines: number;
 	note: boolean;
 };
-
-const litresOf = (w: Year["water"] | undefined) =>
-	Math.max(0, Math.round(Number(w?.litres) || 0));
 
 const word = (k: number) => NUMBER_WORDS[k - 1] || fmt(k);
 
@@ -455,7 +452,7 @@ function noteGeometry(S: Story, L: Layout) {
 }
 
 function scene({ data, fonts, theme }: BuildContext) {
-	const litres = litresOf(data.water);
+	const litres = wholeLitres(data.water?.litres);
 	const S = story(litres);
 	const L = layout(S);
 	const T = timing(S);
@@ -1360,19 +1357,7 @@ export const water = defineSlide<Scene>({
 	ink: ink.teal,
 	theme: "paper",
 	dur: END,
-	skip(data) {
-		const litres = litresOf(data.water);
-
-		if (!litres) {
-			return "No water logged this year.";
-		}
-
-		if (litres < MIN_LITRES) {
-			return `Only ${litres} ${litres === 1 ? "litre" : "litres"} of water logged: too little to compare.`;
-		}
-
-		return false;
-	},
+	skip: skips.water,
 	build,
 	taps: (s) => [
 		{ at: s.landed, strong: true },

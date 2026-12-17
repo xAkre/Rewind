@@ -28,6 +28,7 @@ import {
 } from "../motion";
 import { eraser, faded, fill, stroke } from "../paint";
 import { seeded } from "../random";
+import { skips } from "../shown";
 import { type BuildContext, defineSlide, page, safe } from "../slide";
 import { monthAt, spanOf } from "../span";
 import { makeFont, makeText, type Text, type TextStyle } from "../text";
@@ -1728,13 +1729,7 @@ export const workouts = defineSlide<Scene>({
 	ink: ink.forest,
 	theme: "paper",
 	dur: 13,
-	skip: (data) => {
-		const w = data.workouts;
-
-		return !w?.sessions || !w.top?.length
-			? "No workouts recorded this year."
-			: false;
-	},
+	skip: skips.workouts,
 	build,
 	taps: (s) => [
 		{ at: landing(s.total, T.total) },

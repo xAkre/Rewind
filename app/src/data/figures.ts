@@ -70,6 +70,17 @@ export function clock(h: number) {
 	return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
 
+export function hoursOf(hm: string) {
+	const [h, m] = String(hm || "")
+		.split(":")
+		.map(Number);
+
+	return h + m / 60;
+}
+
+export const wholeLitres = (litres: number | undefined) =>
+	Math.max(0, Math.round(Number(litres) || 0));
+
 export function sleeperType(bed: number, wake: number) {
 	let w = wake;
 
