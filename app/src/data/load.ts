@@ -1,9 +1,9 @@
 import { health } from "@/health/client";
-import { importedYear } from "@/samsung/store";
+import { samsung } from "@/samsung/client";
 import type { Year } from "@/story/year";
 import { yearFrom } from "./derive";
-import { mergeRaw } from "./merge";
 import type { Part } from "./raw";
+import { choice, type SourceId } from "./source";
 
 export type YearLoad = {
 	full: Promise<Year>;
@@ -16,10 +16,16 @@ export type Notes = Partial<Record<Part, string>>;
 
 type Load = YearLoad & { settled: boolean };
 
-const loads = new Map<number, Load>();
+const loads = new Map<string, Load>();
+
+export function readerOf(source: SourceId) {
+	return source === "samsung" ? samsung : health;
+}
 
 export function loadYear(year: number, fresh = false): YearLoad {
-	const known = loads.get(year);
+	const source = choice().source;
+	const key = `${source}:${year}`;
+	const known = loads.get(key);
 
 	if (known && (!fresh || !known.settled)) {
 		return known;
@@ -33,7 +39,7 @@ export function loadYear(year: number, fresh = false): YearLoad {
 			fn();
 		}
 	};
-	const full = health
+	const full = readerOf(source)
 		.read(year, {
 			done(part) {
 				done.push(part);
@@ -45,7 +51,7 @@ export function loadYear(year: number, fresh = false): YearLoad {
 				tell();
 			},
 		})
-		.then(async (raw) => yearFrom(mergeRaw(raw, await importedYear(year))));
+		.then(yearFrom);
 	const load: Load = {
 		full,
 		done: () => [...done],
@@ -58,7 +64,7 @@ export function loadYear(year: number, fresh = false): YearLoad {
 		settled: false,
 	};
 
-	loads.set(year, load);
+	loads.set(key, load);
 	full.then(
 		() => {
 			load.settled = true;
@@ -66,8 +72,8 @@ export function loadYear(year: number, fresh = false): YearLoad {
 		() => {
 			load.settled = true;
 
-			if (loads.get(year) === load) {
-				loads.delete(year);
+			if (loads.get(key) === load) {
+				loads.delete(key);
 			}
 		},
 	);

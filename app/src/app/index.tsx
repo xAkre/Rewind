@@ -40,7 +40,7 @@ export default function Welcome() {
 			<Animated.View entering={rise(800)} style={styles.foot}>
 				<InkButton
 					label="Begin"
-					onPress={() => router.push("/connect")}
+					onPress={() => router.push("/source")}
 				/>
 				<Text style={[type.note, styles.privacy]}>
 					Everything stays on this phone.

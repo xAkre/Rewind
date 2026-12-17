@@ -6,7 +6,8 @@ import {
 	type Sample,
 	timeAverage,
 } from "@/data/heart";
-import { emptyRaw, type Raw } from "@/data/raw";
+import { emptyRaw, type Part, type Raw, type Report } from "@/data/raw";
+import type { ChapterId } from "@/health/chapters";
 import { parseTable, type Table } from "./csv";
 import { exerciseType } from "./exercise";
 
@@ -14,10 +15,6 @@ export type Source = {
 	table: (name: string) => Promise<string | null>;
 	json: (folder: string, file: string) => Promise<unknown>;
 };
-
-type Note = (label: string) => void;
-
-type Years = Map<number, Raw>;
 
 type Pulse = {
 	start: number;
@@ -44,6 +41,15 @@ const tables = {
 	stages: "com.samsung.health.sleep_stage",
 	water: "com.samsung.health.water_intake",
 	heart: HEART,
+};
+
+export const chapterTables: Record<ChapterId, string> = {
+	steps: tables.steps,
+	sleep: tables.sleep,
+	heart: tables.heart,
+	water: tables.water,
+	workouts: tables.exercise,
+	energy: tables.calories,
 };
 
 function num(text: string | undefined) {
@@ -85,16 +91,10 @@ function offsetOf(text: string | undefined, at: number) {
 	return m[1] === "-" ? -ms : ms;
 }
 
-function place(years: Years, local: number) {
-	const year = new Date(local).getUTCFullYear();
-	let raw = years.get(year);
+function dayIn(raw: Raw, local: number) {
+	const i = Math.floor((local - Date.UTC(raw.year, 0, 1)) / DAY);
 
-	if (!raw) {
-		raw = emptyRaw(year);
-		years.set(year, raw);
-	}
-
-	return { raw, i: Math.floor((local - Date.UTC(year, 0, 1)) / DAY) };
+	return i >= 0 && i < raw.steps.length ? i : -1;
 }
 
 async function tableOf(
@@ -107,7 +107,7 @@ async function tableOf(
 	return text === null ? null : parseTable(text, keep);
 }
 
-function stepsOf(table: Table, years: Years) {
+function stepsOf(table: Table, raw: Raw) {
 	const day = table.col("day_time");
 	const count = table.col("count");
 	const distance = table.col("distance");
@@ -138,42 +138,42 @@ function stepsOf(table: Table, years: Years) {
 	}
 
 	for (const [at, value] of best) {
-		const { raw, i } = place(years, at);
+		const i = dayIn(raw, at);
+
+		if (i < 0) {
+			continue;
+		}
 
 		raw.steps[i] = value.steps;
 		raw.metres[i] = value.metres;
 	}
 }
 
-function caloriesOf(table: Table, years: Years) {
+function caloriesOf(table: Table, raw: Raw) {
 	const day = table.col("day_time");
 	const parts = ["rest_calorie", "active_calorie", "tef_calorie"].map(
 		table.col,
 	);
 
 	for (const row of table.rows) {
-		const at = timeOf(row[day]);
+		const i = dayIn(raw, timeOf(row[day]));
 
-		if (Number.isNaN(at)) {
+		if (i < 0) {
 			continue;
 		}
 
-		const { raw, i } = place(years, at);
 		const total = parts.reduce((sum, c) => sum + num(row[c]), 0);
 
 		raw.kcal[i] = Math.max(raw.kcal[i], total);
 	}
 
-	for (const raw of years.values()) {
-		raw.kcal.forEach((kcal, i) => {
-			raw.kcalMonths[
-				new Date(Date.UTC(raw.year, 0, 1 + i)).getUTCMonth()
-			] += kcal;
-		});
-	}
+	raw.kcal.forEach((kcal, i) => {
+		raw.kcalMonths[new Date(Date.UTC(raw.year, 0, 1 + i)).getUTCMonth()] +=
+			kcal;
+	});
 }
 
-function exerciseOf(table: Table, years: Years) {
+function exerciseOf(table: Table, raw: Raw) {
 	const start = table.col("start_time");
 	const end = table.col("end_time");
 	const duration = table.col("duration");
@@ -191,7 +191,10 @@ function exerciseOf(table: Table, years: Years) {
 		}
 
 		const shift = offsetOf(row[offset], from);
-		const { raw } = place(years, from + shift);
+
+		if (dayIn(raw, from + shift) < 0) {
+			continue;
+		}
 
 		raw.exercise.push({
 			start: from,
@@ -231,7 +234,7 @@ function awakeOf(table: Table | null) {
 	return awake;
 }
 
-function sleepOf(table: Table, stages: Table | null, years: Years) {
+function sleepOf(table: Table, stages: Table | null, raw: Raw) {
 	const awake = awakeOf(stages);
 	const start = table.col("start_time");
 	const end = table.col("end_time");
@@ -247,7 +250,10 @@ function sleepOf(table: Table, stages: Table | null, years: Years) {
 		}
 
 		const shift = offsetOf(row[offset], to);
-		const { raw } = place(years, to + shift);
+
+		if (dayIn(raw, to + shift) < 0) {
+			continue;
+		}
 
 		raw.sleep.push({
 			start: from,
@@ -258,7 +264,7 @@ function sleepOf(table: Table, stages: Table | null, years: Years) {
 	}
 }
 
-function waterOf(table: Table, years: Years) {
+function waterOf(table: Table, raw: Raw) {
 	const start = table.col("start_time");
 	const offset = table.col("time_offset");
 	const amount = table.col("amount");
@@ -271,9 +277,11 @@ function waterOf(table: Table, years: Years) {
 			continue;
 		}
 
-		const { raw, i } = place(years, at + offsetOf(row[offset], at));
+		const i = dayIn(raw, at + offsetOf(row[offset], at));
 
-		raw.litres[i] += ml / 1000;
+		if (i >= 0) {
+			raw.litres[i] += ml / 1000;
+		}
 	}
 }
 
@@ -396,101 +404,119 @@ function samplerOf(source: Source, near: Map<number, Pulse[]>) {
 	};
 }
 
-async function heartOf(source: Source, table: Table, years: Years, note: Note) {
+async function heartOf(
+	source: Source,
+	table: Table,
+	raw: Raw,
+	note: (label: string) => void,
+) {
 	const { buckets, near } = bucketsOf(pulsesOf(table));
-	const sampler = samplerOf(source, near);
-	const byYear = new Map<number, Bucket[]>();
+	const hours = [...buckets.values()].filter(
+		(bucket) => dayIn(raw, bucket.start + bucket.offset) >= 0,
+	);
 
-	for (const bucket of buckets.values()) {
-		const year = new Date(bucket.start + bucket.offset).getUTCFullYear();
-		const list = byYear.get(year);
-
-		if (list) {
-			list.push(bucket);
-		} else {
-			byYear.set(year, [bucket]);
-		}
+	if (!hours.length) {
+		return;
 	}
 
-	const shiftAt = (time: number) =>
-		buckets.get(Math.floor(time / HOUR) * HOUR)?.offset ??
-		-new Date(time).getTimezoneOffset() * 60_000;
+	const sampler = samplerOf(source, near);
+	const dayOf = (time: number) =>
+		dayIn(
+			raw,
+			time +
+				(buckets.get(Math.floor(time / HOUR) * HOUR)?.offset ??
+					-new Date(time).getTimezoneOffset() * 60_000),
+		);
+	const heart = raw.heart;
 
-	for (const [year, hours] of [...byYear].sort((a, b) => b[0] - a[0])) {
-		note(`heart rate in ${year}`);
-		const { raw } = place(years, Date.UTC(year, 0, 1));
-		const heart = raw.heart;
-		const peak = await bestOf(hours, true, sampler);
-		const low = await bestOf(hours, false, sampler);
+	heart.average = timeAverage(hours);
+	note("peak");
+	const peak = await bestOf(hours, true, sampler);
+	note("low");
+	const low = await bestOf(hours, false, sampler);
 
-		heart.average = timeAverage(hours);
+	if (peak) {
+		heart.max = peak.bpm;
+		heart.peakDay = dayOf(peak.time);
+		heart.peakAt = peak.time;
+	}
 
-		if (peak) {
-			heart.max = peak.bpm;
-			heart.peakDay = place(years, peak.time + shiftAt(peak.time)).i;
-			heart.peakAt = peak.time;
-		}
-
-		if (low) {
-			heart.min = low.bpm;
-			heart.lowDay = place(years, low.time + shiftAt(low.time)).i;
-			heart.lowAt = low.time;
-		}
+	if (low) {
+		heart.min = low.bpm;
+		heart.lowDay = dayOf(low.time);
+		heart.lowAt = low.time;
 	}
 }
 
-export async function readExport(source: Source, note: Note) {
-	const years: Years = new Map();
+async function step(
+	report: Report,
+	parts: Part[],
+	work: (note: (label: string) => void) => Promise<unknown>,
+) {
+	await work((label) => report.progress(parts[0], label)).catch(() => {});
 
-	note("steps");
-	const steps = await tableOf(source, tables.steps);
-
-	if (steps) {
-		stepsOf(steps, years);
+	for (const part of parts) {
+		report.done(part);
 	}
+}
 
-	note("workouts");
-	const exercise = await tableOf(source, tables.exercise);
+export async function readExport(
+	source: Source,
+	year: number,
+	report: Report,
+): Promise<Raw> {
+	const raw = emptyRaw(year);
 
-	if (exercise) {
-		exerciseOf(exercise, years);
-	}
+	await step(report, ["steps", "distance"], async () => {
+		const table = await tableOf(source, tables.steps);
 
-	note("sleep");
-	const sleep = await tableOf(source, tables.sleep);
+		if (table) {
+			stepsOf(table, raw);
+		}
+	});
+	await step(report, ["workouts", "workoutKm", "workoutKcal"], async () => {
+		const table = await tableOf(source, tables.exercise);
 
-	if (sleep) {
+		if (table) {
+			exerciseOf(table, raw);
+		}
+	});
+	await step(report, ["sleep"], async (note) => {
+		const table = await tableOf(source, tables.sleep);
+
+		if (!table) {
+			return;
+		}
+
+		note("stages");
 		const stages = await tableOf(source, tables.stages, (line) =>
 			line.includes(AWAKE),
 		);
 
-		sleepOf(sleep, stages, years);
-	}
+		sleepOf(table, stages, raw);
+	});
+	await step(report, ["water"], async () => {
+		const table = await tableOf(source, tables.water);
 
-	note("water");
-	const water = await tableOf(source, tables.water);
+		if (table) {
+			waterOf(table, raw);
+		}
+	});
+	await step(report, ["calories"], async () => {
+		const table = await tableOf(source, tables.calories);
 
-	if (water) {
-		waterOf(water, years);
-	}
+		if (table) {
+			caloriesOf(table, raw);
+		}
+	});
+	await step(report, ["heart", "resting"], async (note) => {
+		const table = await tableOf(source, tables.heart);
 
-	note("calories");
-	const calories = await tableOf(source, tables.calories);
+		if (table) {
+			note("hour by hour");
+			await heartOf(source, table, raw, note);
+		}
+	});
 
-	if (calories) {
-		caloriesOf(calories, years);
-	}
-
-	note("heart rate");
-	const heart = await tableOf(source, tables.heart);
-
-	if (heart) {
-		await heartOf(source, heart, years, note);
-	}
-
-	if (!steps && !exercise && !sleep && !heart && !calories && !water) {
-		throw new Error("That folder isn’t a Samsung Health export.");
-	}
-
-	return [...years.values()].sort((a, b) => a.year - b.year);
+	return raw;
 }

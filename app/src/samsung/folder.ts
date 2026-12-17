@@ -1,4 +1,5 @@
 import { Directory, File } from "expo-file-system";
+import type { Folder } from "@/data/source";
 import type { Source } from "./read";
 
 const START =
@@ -18,6 +19,13 @@ function childUri(uri: string, path: string) {
 	const id = decodeURIComponent(m[3] ?? m[2]);
 
 	return `${m[1]}/document/${encodeURIComponent(`${id}/${path}`)}`;
+}
+
+function matches(file: File, name: string) {
+	return (
+		file.name.startsWith(`${name}.`) &&
+		/^\d+\.csv$/.test(file.name.slice(name.length + 1))
+	);
 }
 
 function cancelled(error: unknown) {
@@ -98,10 +106,7 @@ function sourceOf(directory: Directory, tables: File[]): Source {
 
 	return {
 		async table(name) {
-			const pattern = new RegExp(
-				`^${name.replaceAll(".", "\\.")}\\.\\d+\\.csv$`,
-			);
-			const file = tables.find((entry) => pattern.test(entry.name));
+			const file = tables.find((entry) => matches(entry, name));
 
 			return file ? file.text() : null;
 		},
@@ -117,7 +122,17 @@ function sourceOf(directory: Directory, tables: File[]): Source {
 	};
 }
 
-export async function pickExport() {
+export function openExport(folder: Folder) {
+	const found = exportIn(new Directory(folder.uri));
+
+	return {
+		has: (name: string) =>
+			found.tables.some((entry) => matches(entry, name)),
+		source: sourceOf(found.directory, found.tables),
+	};
+}
+
+export async function pickExport(): Promise<Folder | null> {
 	let directory: Directory;
 
 	try {
@@ -132,8 +147,11 @@ export async function pickExport() {
 
 	const found = exportIn(directory);
 
-	return {
-		name: found.directory.name,
-		source: sourceOf(found.directory, found.tables),
-	};
+	if (!found.tables.some((entry) => entry.name.startsWith("com.samsung."))) {
+		throw new Error(
+			"That folder isn’t a Samsung Health export. Choose the one Samsung Health saved, in Download › Samsung Health.",
+		);
+	}
+
+	return { uri: directory.uri, name: found.directory.name };
 }

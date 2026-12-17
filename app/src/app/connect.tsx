@@ -95,9 +95,13 @@ export default function Connect() {
 					kicker="Not on this phone"
 					title="Health Connect"
 					accent="isn’t here."
-					body="Rewind needs Health Connect to read your year, and it isn’t available on this phone."
+					body="Health Connect isn’t available on this phone. If you use Samsung Health, Rewind can read its export instead."
 					art={<YearBoard year={year} empty />}
 				>
+					<InkButton
+						label="Use Samsung Health"
+						onPress={() => router.replace("/samsung")}
+					/>
 					<InkButton
 						label="Check again"
 						variant="line"
@@ -127,7 +131,7 @@ export default function Connect() {
 						showsVerticalScrollIndicator={false}
 					>
 						<Animated.Text entering={rise(100)} style={type.kicker}>
-							Before we start
+							Health Connect
 						</Animated.Text>
 						<Animated.Text
 							entering={rise(220)}
