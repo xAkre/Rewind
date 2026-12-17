@@ -435,6 +435,8 @@ async function heartOf(
 
 	heart.average = timeAverage(hours);
 	heart.days = { first: Math.min(...days), last: Math.max(...days) };
+	heart.hours = hours.length;
+	heart.seen = new Set(days).size;
 	note("peak");
 	const peak = await bestOf(hours, true, sampler);
 	note("low");
