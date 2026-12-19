@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "Rewind",
 		"slug": "rewind",
-		"version": "1.0.1",
+		"version": "1.1.0",
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
 		"userInterfaceStyle": "light",
@@ -18,7 +18,7 @@
 			},
 			"predictiveBackGestureEnabled": false,
 			"package": "app.rewind",
-			"versionCode": 2,
+			"versionCode": 3,
 			"permissions": [
 				"android.permission.health.READ_STEPS",
 				"android.permission.health.READ_DISTANCE",
