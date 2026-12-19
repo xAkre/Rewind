@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rewind is a "Spotify Wrapped"-style yearly recap app for Health Connect data.
+Rewind is a "Spotify Wrapped"-style yearly recap app for Health Connect and Samsung Health data.
 
 ## Commits
 
